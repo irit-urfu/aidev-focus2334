@@ -1,4 +1,4 @@
-чаты в которых велась разработка ТЗ:
+чаты в которых велась аналитика и разработка ТЗ с ответами каждой ИИ на соответствующие запросы:
 - gemini https://share.gemini.google/EuUzqlNJQ666
 - chatgpt https://chatgpt.com/share/6acd071c-5084-83ed-a2d8-d4afe864b29c
 
