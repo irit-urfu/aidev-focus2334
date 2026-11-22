@@ -1,0 +1,267 @@
+# Модель данных: «Поездка вместе»
+
+> Строится из словаря `docs/vision.md`: каждая сущность словаря — здесь; каждое поле нужно
+> хотя бы одному ФТ. Логическая модель → физическая (PostgreSQL). Деньги — целые минорные
+> единицы (копейки), `BIGINT`; дробных сумм нет.
+
+## 1. Логическая модель
+
+```mermaid
+erDiagram
+  USER ||--o{ TRIP_MEMBER : "участвует"
+  USER ||--o{ TRIP : "владеет"
+  TRIP ||--|{ TRIP_MEMBER : "состав"
+  TRIP ||--o{ INVITATION : "приглашения"
+  TRIP ||--|{ DAY : "дни"
+  DAY ||--o{ ACTIVITY : "активности"
+  TRIP ||--o{ EXPENSE : "расходы"
+  TRIP ||--o{ CATEGORY_LIMIT : "лимиты"
+  CATEGORY ||--o{ ACTIVITY : "категория"
+  CATEGORY ||--o{ EXPENSE : "категория"
+  CATEGORY ||--o{ CATEGORY_LIMIT : "лимит"
+  EXPENSE ||--|{ EXPENSE_SHARE : "доли"
+  TRIP_MEMBER ||--o{ EXPENSE_SHARE : "доля"
+
+  USER {
+    uuid id PK
+    text email UK "OQ-1: способ входа не выбран"
+    text password_hash "OQ-1"
+    timestamptz created_at
+  }
+  TRIP {
+    uuid id PK
+    text title "ФТ-1"
+    text destination "ФТ-1, направление — текст"
+    date start_date "ФТ-1, ФТ-2"
+    date end_date "ФТ-1, ФТ-2"
+    char3 currency "ФТ-1, БП-3"
+    uuid owner_id FK "ФТ-1, БП-1"
+    bigint budget_minor "ФТ-18, ФТ-24"
+    timestamptz created_at
+    timestamptz updated_at "ФТ-34"
+    int version "ФТ-34"
+  }
+  TRIP_MEMBER {
+    uuid id PK "порядок joined_at для остатка"
+    uuid trip_id FK
+    uuid user_id FK
+    text role "owner | member, БП-1"
+    timestamptz joined_at "ФТ-20, ФТ-27"
+  }
+  INVITATION {
+    uuid id PK
+    uuid trip_id FK
+    text token_hash UK "ФТ-3, НФТ-10: хранится хеш"
+    text status "active | revoked | expired, БП-8"
+    timestamptz created_at "ФТ-3"
+    timestamptz expires_at "created_at + 7 дней, БП-8"
+    timestamptz revoked_at "ФТ-4"
+  }
+  DAY {
+    uuid id PK
+    uuid trip_id FK
+    date date "ФТ-2"
+  }
+  ACTIVITY {
+    uuid id PK
+    uuid day_id FK
+    uuid author_id FK "ФТ-35: менять может автор"
+    text title "ФТ-15"
+    time time_optional "ФТ-15, может быть пустым"
+    text place "ФТ-15, место — текст"
+    bigint planned_cost_minor "ФТ-15, ФТ-17"
+    text category_code FK "ФТ-15"
+    int position "ФТ-16"
+    timestamptz created_at
+    timestamptz updated_at "ФТ-34"
+  }
+  CATEGORY {
+    text code PK "food | lodging | transport | excursions | other"
+    text title "справочник MVP"
+  }
+  CATEGORY_LIMIT {
+    uuid trip_id FK
+    text category_code FK
+    bigint limit_minor "ФТ-18"
+  }
+  EXPENSE {
+    uuid id PK
+    uuid trip_id FK
+    bigint amount_minor "ФТ-19, > 0"
+    uuid payer_id FK "ФТ-19, ФТ-21"
+    text category_code FK "ФТ-19"
+    uuid day_id FK "ФТ-19, день в диапазоне"
+    uuid author_id FK "изменяет и удаляет автор"
+    timestamptz created_at
+    timestamptz updated_at "ФТ-34"
+    int version "ФТ-34"
+  }
+  EXPENSE_SHARE {
+    uuid expense_id FK
+    uuid member_id FK "участник деления"
+    bigint share_minor "ФТ-20: q или q+1"
+  }
+```
+
+### Сущности словаря
+
+| Сущность (`vision.md`) | Хранится? | Где / почему |
+|---|---|---|
+| Поездка | да | `TRIP` |
+| Направление | да, поле | `TRIP.destination` — текст, без координат |
+| Владелец | да, роль | `TRIP.owner_id` + `TRIP_MEMBER.role = owner` (БП-1) |
+| Участник | да | `TRIP_MEMBER` |
+| Посторонний | **нет** | не участник; доступ проверяется по `TRIP_MEMBER` (ФТ-32) |
+| Приглашение | да | `INVITATION`, хранится хеш токена |
+| Маршрут | **нет отдельной таблицы** | последовательность `DAY` поездки |
+| День | да | `DAY` |
+| Активность | да | `ACTIVITY` |
+| Место | да, поле | `ACTIVITY.place` — текст |
+| Порядок | да, поле | `ACTIVITY.position` |
+| Категория | да, справочник | `CATEGORY` |
+| Бюджет | да, поле | `TRIP.budget_minor` |
+| Лимит | да | `CATEGORY_LIMIT` |
+| Расход | да | `EXPENSE` |
+| Плательщик | да, FK | `EXPENSE.payer_id` |
+| Доля | да | `EXPENSE_SHARE` |
+| Баланс | **нет, вычисляется** | `SUM(оплачено) − SUM(долей)` (ФТ-26) |
+| Подсказка | **нет, вычисляется** | жадное сворачивание балансов (ФТ-27) |
+| Сводка | **нет, вычисляется** | `B − F`, `L_c − F_c`, план дня (ФТ-24) |
+| Валюта | да, поле | `TRIP.currency`, одна на поездку (БП-3) |
+| Минорная единица | **соглашение** | все суммы — целые `BIGINT` в минорных единицах |
+
+## 2. Физическая модель (PostgreSQL 16)
+
+```sql
+CREATE TABLE users (
+  id uuid PRIMARY KEY,
+  email text NOT NULL UNIQUE,
+  password_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE trips (
+  id uuid PRIMARY KEY,
+  title text NOT NULL CHECK (length(btrim(title)) > 0),
+  destination text NOT NULL,
+  start_date date NOT NULL,
+  end_date date NOT NULL CHECK (end_date >= start_date),
+  currency char(3) NOT NULL,
+  owner_id uuid NOT NULL REFERENCES users(id),
+  budget_minor bigint CHECK (budget_minor >= 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  version int NOT NULL DEFAULT 1
+);
+
+CREATE TABLE trip_members (
+  id uuid PRIMARY KEY,
+  trip_id uuid NOT NULL REFERENCES trips(id),
+  user_id uuid NOT NULL REFERENCES users(id),
+  role text NOT NULL CHECK (role IN ('owner','member')),
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (trip_id, user_id)
+);
+CREATE UNIQUE INDEX one_owner_per_trip ON trip_members (trip_id) WHERE role = 'owner';
+
+CREATE TABLE invitations (
+  id uuid PRIMARY KEY,
+  trip_id uuid NOT NULL REFERENCES trips(id),
+  token_hash text NOT NULL UNIQUE,
+  status text NOT NULL CHECK (status IN ('active','revoked','expired')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  CHECK (expires_at > created_at)
+);
+CREATE UNIQUE INDEX one_active_invitation ON invitations (trip_id) WHERE status = 'active';
+
+CREATE TABLE days (
+  id uuid PRIMARY KEY,
+  trip_id uuid NOT NULL REFERENCES trips(id),
+  date date NOT NULL,
+  UNIQUE (trip_id, date)
+);
+
+CREATE TABLE categories (
+  code text PRIMARY KEY,
+  title text NOT NULL
+);
+
+CREATE TABLE activities (
+  id uuid PRIMARY KEY,
+  day_id uuid NOT NULL REFERENCES days(id),
+  author_id uuid NOT NULL REFERENCES users(id),
+  title text NOT NULL CHECK (length(btrim(title)) > 0),
+  time_optional time,
+  place text,
+  planned_cost_minor bigint NOT NULL DEFAULT 0 CHECK (planned_cost_minor >= 0),
+  category_code text NOT NULL REFERENCES categories(code),
+  position int NOT NULL CHECK (position >= 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (day_id, position) DEFERRABLE INITIALLY DEFERRED
+);
+
+CREATE TABLE category_limits (
+  trip_id uuid NOT NULL REFERENCES trips(id),
+  category_code text NOT NULL REFERENCES categories(code),
+  limit_minor bigint NOT NULL CHECK (limit_minor >= 0),
+  PRIMARY KEY (trip_id, category_code)
+);
+
+CREATE TABLE expenses (
+  id uuid PRIMARY KEY,
+  trip_id uuid NOT NULL REFERENCES trips(id),
+  amount_minor bigint NOT NULL CHECK (amount_minor > 0),
+  payer_id uuid NOT NULL REFERENCES trip_members(id),
+  category_code text NOT NULL REFERENCES categories(code),
+  day_id uuid NOT NULL REFERENCES days(id),
+  author_id uuid NOT NULL REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  version int NOT NULL DEFAULT 1
+);
+
+CREATE TABLE expense_shares (
+  expense_id uuid NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES trip_members(id),
+  share_minor bigint NOT NULL CHECK (share_minor >= 0),
+  PRIMARY KEY (expense_id, member_id)
+);
+
+CREATE INDEX trips_owner ON trips (owner_id);
+CREATE INDEX members_user ON trip_members (user_id);
+CREATE INDEX activities_day ON activities (day_id, position);
+CREATE INDEX expenses_trip_day ON expenses (trip_id, day_id);
+CREATE INDEX shares_member ON expense_shares (member_id);
+```
+
+## 3. Правила целостности и расчётов
+
+| Правило | Где обеспечивается |
+|---|---|
+| Владелец один и всегда есть (БП-1) | `one_owner_per_trip` + запрет выхода владельца в домене (ФТ-29) |
+| Лимит 8 участников (ФТ-6, НФТ-12) | проверка в транзакции принятия приглашения; API → 422 |
+| Одна активная ссылка (БП-8) | частичный уникальный индекс `one_active_invitation` |
+| Токен ≥ 128 бит, TTL 7 дней (НФТ-10) | генерация в домене; `expires_at = created_at + interval '7 days'` |
+| Сумма долей = сумме расхода (БП-4) | транзакция: `SUM(share_minor) = amount_minor`; проверка в домене до коммита |
+| Остаток деления детерминирован (ФТ-20) | домен: `q = S div n`, первые `r` — по `joined_at`, затем `id` |
+| Баланс (ФТ-26) | запрос: `SUM(paid) − SUM(shares)` |
+| Подсказка (ФТ-27) | домен: сортировка по net-балансу, при равенстве — `joined_at`, затем `id` |
+| Last write wins (ФТ-34) | `updated_at`/`version`: применяется запись с большим `updated_at`, при равенстве — с большим `id` сохранения |
+| День расхода в диапазоне (ФТ-19) | проверка `day.trip_id = expense.trip_id` + `day.date BETWEEN start_date AND end_date` |
+| Удаление поездки/участника | не входит в MVP (ФТ-28, ФТ-33 Won’t) — каскадов нет |
+
+## 4. Хранение и пересмотр
+
+- СУБД: PostgreSQL 16 (managed), одна база, схема `public`. Почему: транзакции для деления и балансов, уникальные индексы для приглашений и владельца, знакомый SQL для агентов.
+- Миграции: Alembic, только вперёд; миграция — отдельный коммит с тестом.
+- Когда пересматриваем: если НФТ-2/НФТ-3 не проходят на 500 расходах и 8 участниках — добавить материализованные балансы или кэш; если появится несколько валют — вынести курс в отдельную сущность (сейчас «не входит»).
+- Персональные данные: email и хеш пароля; в логи не пишем, в репозитории секретов нет.
+
+## Проверка
+
+- [x] Каждая сущность словаря `vision.md` есть в модели или помечена «не хранится, потому что…».
+- [x] Каждое поле нужно хотя бы одному ФТ (ссылки в комментариях полей и в правилах).
+- [x] Ключи и связи названы; ограничения бизнес-правил записаны (один владелец, одна активная ссылка, `> 0`, лимит 8).
