@@ -1,3 +1,68 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.api.deps import UnauthorizedError
+from app.api.expenses import router as expenses_router
+from app.domain.expenses import ExpenseNotFoundError, ExpenseValidationError
 
 app = FastAPI(title="Поездка вместе", version="0.1.0")
+app.include_router(expenses_router, prefix="/api/v1")
+
+
+@app.exception_handler(ExpenseValidationError)
+async def handle_expense_validation(
+    request: Request, exc: ExpenseValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={
+            "error": {
+                "code": "validation_failed",
+                "message": "Проверьте поля",
+                "fields": [{"field": exc.field, "message": exc.message}],
+            }
+        },
+    )
+
+
+@app.exception_handler(ExpenseNotFoundError)
+async def handle_expense_not_found(
+    request: Request, exc: ExpenseNotFoundError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"error": {"code": "not_found", "message": "Не найдено"}},
+    )
+
+
+@app.exception_handler(UnauthorizedError)
+async def handle_unauthorized(
+    request: Request, exc: UnauthorizedError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={"error": {"code": "unauthorized", "message": "Требуется авторизация"}},
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    fields = []
+    for error in exc.errors():
+        location = ".".join(
+            str(part) for part in error["loc"] if part not in ("body", "query", "path")
+        )
+        fields.append({"field": location, "message": "Проверьте значение"})
+    return JSONResponse(
+        status_code=400,
+        content={
+            "error": {
+                "code": "validation_failed",
+                "message": "Проверьте поля",
+                "fields": fields,
+            }
+        },
+    )

@@ -124,6 +124,7 @@ Content-Type: application/json
 | 404 | `not_found` | поездки нет или пользователь не участник (ФТ-32) | без раскрытия данных |
 | 400 | `validation_failed` | `amount_minor <= 0` | `amount_minor`: «Сумма должна быть больше 0» |
 | 400 | `validation_failed` | пустой `split_member_ids` | `split_member_ids`: «Выберите хотя бы одного участника деления» |
+| 400 | `validation_failed` | участник деления указан дважды | `split_member_ids`: «Участник деления указан дважды» |
 | 400 | `validation_failed` | `day` вне диапазона поездки | `day`: «День расхода вне диапазона поездки» |
 | 400 | `validation_failed` | плательщик не участник поездки | `payer_member_id`: «Плательщик должен быть участником поездки» |
 | 400 | `validation_failed` | участник деления не входит в поездку | `split_member_ids`: «Участник деления не входит в поездку» |

@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.infra.models import Expense, ExpenseShare
+from app.main import app
 
 EXPENSES_URL = "/api/v1/trips/trip_kazan/expenses"
 
@@ -143,6 +144,30 @@ def test_tc_exp_13_unknown_category_is_rejected(
     assert response.json()["error"]["code"] == "validation_failed"
     assert error_fields(response)["category_code"] == "Категория не найдена"
     assert expenses_count(db) == 0
+
+
+def test_tc_exp_14_duplicate_split_member_is_rejected(
+    client: TestClient, db: Session, seeded: None
+) -> None:
+    response = client.post(
+        EXPENSES_URL, json=payload(split_member_ids=["anya", "anya"])
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "validation_failed"
+    assert (
+        error_fields(response)["split_member_ids"]
+        == "Участник деления указан дважды"
+    )
+    assert expenses_count(db) == 0
+
+
+def test_tc_exp_15_missing_token_returns_401() -> None:
+    with TestClient(app) as bare_client:
+        response = bare_client.post(EXPENSES_URL, json=payload())
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthorized"
 
 
 def test_response_day_is_iso_date(client: TestClient, seeded: None) -> None:
