@@ -1,7 +1,7 @@
 from collections.abc import Iterable, Sequence
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.infra.models import (
@@ -90,12 +90,43 @@ def get_share_totals(session: Session, trip_id: str) -> dict[str, int]:
     return {member_id: int(total or 0) for member_id, total in rows}
 
 
+def get_expense(session: Session, expense_id: str) -> Expense | None:
+    return session.get(Expense, expense_id)
+
+
 def save_expense(
     session: Session, expense: Expense, shares: Iterable[ExpenseShare]
 ) -> None:
     try:
         session.add(expense)
         session.add_all(list(shares))
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def replace_expense_shares(
+    session: Session, expense: Expense, shares: Iterable[ExpenseShare]
+) -> None:
+    try:
+        session.execute(
+            delete(ExpenseShare).where(ExpenseShare.expense_id == expense.id)
+        )
+        session.add(expense)
+        session.add_all(list(shares))
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def delete_expense(session: Session, expense: Expense) -> None:
+    try:
+        session.execute(
+            delete(ExpenseShare).where(ExpenseShare.expense_id == expense.id)
+        )
+        session.delete(expense)
         session.commit()
     except Exception:
         session.rollback()

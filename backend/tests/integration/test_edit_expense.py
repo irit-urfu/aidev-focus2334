@@ -280,7 +280,7 @@ def test_tc_edit_12_equal_timestamps_use_higher_version(
     row = db.get(Expense, created["id"])
     assert row is not None
     assert row.amount_minor == 200000
-    assert row.version == 2
+    assert row.version == 3
     assert as_utc(row.updated_at) == fixed
 
 
@@ -310,7 +310,7 @@ def test_tc_edit_13_later_timestamp_wins(
     row = db.get(Expense, created["id"])
     assert row is not None
     assert row.amount_minor == 200000
-    assert row.version == 2
+    assert row.version == 3
     assert as_utc(row.updated_at) == second_time
 
 
@@ -322,6 +322,7 @@ def test_tc_edit_14_patch_keeps_created_at_and_bumps_version(
     before = db.get(Expense, created["id"])
     assert before is not None
     created_at = as_utc(before.created_at)
+    before_version = before.version
     fixed = datetime(2027, 3, 20, 10, 0, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(expenses_domain, "utcnow", lambda: fixed)
 
@@ -335,7 +336,7 @@ def test_tc_edit_14_patch_keeps_created_at_and_bumps_version(
     assert after is not None
     assert as_utc(after.created_at) == created_at
     assert as_utc(after.updated_at) == fixed
-    assert after.version == before.version + 1
+    assert after.version == before_version + 1
 
 
 def test_tc_edit_16_patch_response_shape(

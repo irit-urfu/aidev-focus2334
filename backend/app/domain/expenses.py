@@ -5,13 +5,14 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
+from app.domain.errors import ForbiddenError, NotFoundError
 from app.domain.money_split import SplitShare, split_equally
 from app.infra import repositories as repo
-from app.infra.models import Expense, ExpenseShare, utcnow
+from app.infra.models import Day, Expense, ExpenseShare, Trip, TripMember, utcnow
 
 
 class ExpenseError(Exception):
-    """Базовая ошибка сценария создания расхода."""
+    """Базовая ошибка сценария расхода."""
 
 
 class ExpenseNotFoundError(ExpenseError):
@@ -46,6 +47,74 @@ class CreatedExpense:
     shares: list[SplitShare]
 
 
+def calculate_shares(
+    amount_minor: int,
+    members: Sequence[TripMember],
+    payer_id: str,
+) -> list[SplitShare]:
+    """Считает доли тем же правилом, что и создание расхода (ФТ-20, ФТ-21)."""
+    ordered_members = sorted(members, key=lambda member: (member.joined_at, member.id))
+    return split_equally(
+        amount_minor,
+        [member.id for member in ordered_members],
+        payer_id,
+    )
+
+
+def _validate_draft(
+    session: Session,
+    trip: Trip,
+    draft: ExpenseDraft,
+) -> tuple[Day, list[SplitShare]]:
+    if draft.amount_minor <= 0:
+        raise ExpenseValidationError("amount_minor", "Сумма должна быть больше 0")
+    if not draft.split_member_ids:
+        raise ExpenseValidationError(
+            "split_member_ids", "Выберите хотя бы одного участника деления"
+        )
+    if len(set(draft.split_member_ids)) != len(draft.split_member_ids):
+        raise ExpenseValidationError(
+            "split_member_ids", "Участник деления указан дважды"
+        )
+
+    if repo.get_member(session, trip.id, draft.payer_member_id) is None:
+        raise ExpenseValidationError(
+            "payer_member_id", "Плательщик должен быть участником поездки"
+        )
+
+    split_members = repo.get_members_by_ids(
+        session, trip.id, draft.split_member_ids
+    )
+    found_ids = {member.id for member in split_members}
+    if any(member_id not in found_ids for member_id in draft.split_member_ids):
+        raise ExpenseValidationError(
+            "split_member_ids", "Участник деления не входит в поездку"
+        )
+
+    day = repo.get_day(session, trip.id, draft.day)
+    if day is None or not (trip.start_date <= draft.day <= trip.end_date):
+        raise ExpenseValidationError("day", "День расхода вне диапазона поездки")
+
+    if not repo.category_exists(session, draft.category_code):
+        raise ExpenseValidationError("category_code", "Категория не найдена")
+
+    shares = calculate_shares(
+        draft.amount_minor, split_members, draft.payer_member_id
+    )
+    return day, shares
+
+
+def _share_rows(expense_id: str, shares: Sequence[SplitShare]) -> list[ExpenseShare]:
+    return [
+        ExpenseShare(
+            expense_id=expense_id,
+            member_id=share.member_id,
+            share_minor=share.share_minor,
+        )
+        for share in shares
+    ]
+
+
 def create_expense(
     session: Session,
     current_user_id: str,
@@ -59,44 +128,7 @@ def create_expense(
     if repo.get_member_for_user(session, trip_id, current_user_id) is None:
         raise ExpenseNotFoundError()
 
-    if draft.amount_minor <= 0:
-        raise ExpenseValidationError("amount_minor", "Сумма должна быть больше 0")
-    if not draft.split_member_ids:
-        raise ExpenseValidationError(
-            "split_member_ids", "Выберите хотя бы одного участника деления"
-        )
-    if len(set(draft.split_member_ids)) != len(draft.split_member_ids):
-        raise ExpenseValidationError(
-            "split_member_ids", "Участник деления указан дважды"
-        )
-
-    if repo.get_member(session, trip_id, draft.payer_member_id) is None:
-        raise ExpenseValidationError(
-            "payer_member_id", "Плательщик должен быть участником поездки"
-        )
-
-    split_members = repo.get_members_by_ids(
-        session, trip_id, draft.split_member_ids
-    )
-    found_ids = {member.id for member in split_members}
-    if any(member_id not in found_ids for member_id in draft.split_member_ids):
-        raise ExpenseValidationError(
-            "split_member_ids", "Участник деления не входит в поездку"
-        )
-
-    day = repo.get_day(session, trip_id, draft.day)
-    if day is None or not (trip.start_date <= draft.day <= trip.end_date):
-        raise ExpenseValidationError("day", "День расхода вне диапазона поездки")
-
-    if not repo.category_exists(session, draft.category_code):
-        raise ExpenseValidationError("category_code", "Категория не найдена")
-
-    ordered_members = sorted(split_members, key=lambda member: (member.joined_at, member.id))
-    shares = split_equally(
-        draft.amount_minor,
-        [member.id for member in ordered_members],
-        draft.payer_member_id,
-    )
+    day, shares = _validate_draft(session, trip, draft)
 
     expense_id = str(uuid4())
     expense = Expense(
@@ -108,15 +140,7 @@ def create_expense(
         day_id=day.id,
         author_id=current_user_id,
     )
-    share_rows = [
-        ExpenseShare(
-            expense_id=expense_id,
-            member_id=share.member_id,
-            share_minor=share.share_minor,
-        )
-        for share in shares
-    ]
-    repo.save_expense(session, expense, share_rows)
+    repo.save_expense(session, expense, _share_rows(expense_id, shares))
 
     return CreatedExpense(
         id=expense_id,
@@ -128,13 +152,27 @@ def create_expense(
     )
 
 
-def calculate_shares(
-    amount_minor: int,
-    members: Sequence[object],
-    payer_id: str,
-) -> list[SplitShare]:
-    """Пересчитывает доли тем же правилом, что и создание расхода."""
-    raise NotImplementedError("пересчёт долей ещё не реализован")
+def _get_expense_for_user(
+    session: Session,
+    current_user_id: str,
+    expense_id: str,
+) -> tuple[Expense, Trip]:
+    expense = repo.get_expense(session, expense_id)
+    if expense is None:
+        raise NotFoundError()
+
+    trip = repo.get_trip(session, expense.trip_id)
+    if trip is None:
+        raise NotFoundError()
+
+    member = repo.get_member_for_user(session, expense.trip_id, current_user_id)
+    if member is None:
+        raise NotFoundError()
+
+    if member.role != "owner" and expense.author_id != current_user_id:
+        raise ForbiddenError()
+
+    return expense, trip
 
 
 def update_expense(
@@ -144,7 +182,25 @@ def update_expense(
     draft: ExpenseDraft,
 ) -> CreatedExpense:
     """Меняет расход и заменяет доли в одной транзакции (ФТ-22, ФТ-34)."""
-    raise NotImplementedError("изменение расхода ещё не реализовано")
+    expense, trip = _get_expense_for_user(session, current_user_id, expense_id)
+    day, shares = _validate_draft(session, trip, draft)
+
+    expense.amount_minor = draft.amount_minor
+    expense.payer_id = draft.payer_member_id
+    expense.category_code = draft.category_code
+    expense.day_id = day.id
+    expense.updated_at = utcnow()
+    expense.version = (expense.version or 0) + 1
+    repo.replace_expense_shares(session, expense, _share_rows(expense.id, shares))
+
+    return CreatedExpense(
+        id=expense.id,
+        amount_minor=draft.amount_minor,
+        payer_member_id=draft.payer_member_id,
+        category_code=draft.category_code,
+        day=draft.day,
+        shares=shares,
+    )
 
 
 def delete_expense(
@@ -153,4 +209,5 @@ def delete_expense(
     expense_id: str,
 ) -> None:
     """Удаляет расход и его доли в одной транзакции (ФТ-23)."""
-    raise NotImplementedError("удаление расхода ещё не реализовано")
+    expense, _ = _get_expense_for_user(session, current_user_id, expense_id)
+    repo.delete_expense(session, expense)
