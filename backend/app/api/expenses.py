@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -69,3 +69,22 @@ def create_expense_endpoint(
         ],
         warnings=[],
     )
+
+
+@router.patch("/expenses/{expense_id}", response_model=ExpenseResponse)
+def update_expense_endpoint(
+    expense_id: str,
+    payload: ExpenseCreateRequest,
+    session: Session = Depends(get_session),
+    current_user_id: str = Depends(get_current_user_id),
+) -> ExpenseResponse:
+    raise HTTPException(status_code=501, detail="not implemented")
+
+
+@router.delete("/expenses/{expense_id}", status_code=204)
+def delete_expense_endpoint(
+    expense_id: str,
+    session: Session = Depends(get_session),
+    current_user_id: str = Depends(get_current_user_id),
+) -> None:
+    raise HTTPException(status_code=501, detail="not implemented")

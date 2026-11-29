@@ -1,0 +1,801 @@
+.................FFFFFFFFFFFFFFF.FFFFF...FFFF........................... [ 96%]
+...                                                                      [100%]
+================================== FAILURES ===================================
+______________ test_tc_edit_01_recalculates_shares_and_balances _______________
+
+client = <starlette.testclient.TestClient object at 0x000001722E04D2E0>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E1A8500>
+seeded = None
+
+    def test_tc_edit_01_recalculates_shares_and_balances(
+        client: TestClient, db: Session, seeded: None
+    ) -> None:
+        created = create_expense(
+            client, amount_minor=90000, split_member_ids=["anya", "boris", "vera"]
+        )
+        assert shares_map(created) == {"anya": 30000, "boris": 30000, "vera": 30000}
+    
+        response = client.patch(
+            patch_url(created["id"]),
+            json=payload(amount_minor=90000, split_member_ids=["anya", "boris"]),
+        )
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:83: AssertionError
+__________________ test_tc_edit_02_remainder_is_recalculated __________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E1AB320>
+seeded = None
+
+    def test_tc_edit_02_remainder_is_recalculated(
+        client: TestClient, seeded: None
+    ) -> None:
+        created = create_expense(
+            client, amount_minor=300001, split_member_ids=["anya", "boris"]
+        )
+    
+        response = client.patch(
+            patch_url(created["id"]),
+            json=payload(amount_minor=300001, split_member_ids=["anya", "boris"]),
+        )
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:103: AssertionError
+__________________ test_tc_edit_03_author_edits_own_expense ___________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E1AB9E0>
+seeded = None, current_user = {'id': 'boris'}
+
+    def test_tc_edit_03_author_edits_own_expense(
+        client: TestClient, seeded: None, current_user
+    ) -> None:
+        current_user["id"] = "boris"
+        created = create_expense(client, payer_member_id="boris")
+    
+        response = client.patch(
+            patch_url(created["id"]),
+            json=payload(amount_minor=60000, payer_member_id="boris"),
+        )
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:119: AssertionError
+_____________ test_tc_edit_04_member_cannot_edit_foreign_expense ______________
+
+client = <starlette.testclient.TestClient object at 0x000001722E16FEC0>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E347080>
+seeded = None, current_user = {'id': 'boris'}
+
+    def test_tc_edit_04_member_cannot_edit_foreign_expense(
+        client: TestClient, db: Session, seeded: None, current_user
+    ) -> None:
+        created = create_expense(client)
+        current_user["id"] = "boris"
+    
+        response = client.patch(
+            patch_url(created["id"]), json=payload(amount_minor=1000)
+        )
+    
+>       assert response.status_code == 403
+E       assert 501 == 403
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:133: AssertionError
+_________________ test_tc_edit_05_owner_can_edit_any_expense __________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E347980>
+seeded = None, current_user = {'id': 'anya'}
+
+    def test_tc_edit_05_owner_can_edit_any_expense(
+        client: TestClient, seeded: None, current_user
+    ) -> None:
+        current_user["id"] = "boris"
+        created = create_expense(client, payer_member_id="boris")
+        current_user["id"] = "anya"
+    
+        response = client.patch(
+            patch_url(created["id"]),
+            json=payload(amount_minor=120000, payer_member_id="boris"),
+        )
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:153: AssertionError
+_______________ test_tc_edit_06_outsider_gets_404_without_data ________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E3562D0>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E383710>
+seeded = None, current_user = {'id': 'gleb'}
+
+    def test_tc_edit_06_outsider_gets_404_without_data(
+        client: TestClient, db: Session, seeded: None, current_user
+    ) -> None:
+        created = create_expense(client)
+        current_user["id"] = "gleb"
+    
+        response = client.patch(
+            patch_url(created["id"]), json=payload(amount_minor=1000)
+        )
+    
+>       assert response.status_code == 404
+E       assert 501 == 404
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:167: AssertionError
+_____ test_tc_edit_07_invalid_patch_is_rejected[overrides0-amount_minor] ______
+
+client = <starlette.testclient.TestClient object at 0x000001722E16E9F0>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E3D2300>
+seeded = None, overrides = {'amount_minor': 0}, field = 'amount_minor'
+
+    @pytest.mark.parametrize(
+        ("overrides", "field"),
+        [
+            ({"amount_minor": 0}, "amount_minor"),
+            ({"split_member_ids": []}, "split_member_ids"),
+            ({"split_member_ids": ["anya", "anya"]}, "split_member_ids"),
+            ({"day": "2027-03-16"}, "day"),
+            ({"payer_member_id": "gleb"}, "payer_member_id"),
+            ({"category_code": "unknown"}, "category_code"),
+        ],
+    )
+    def test_tc_edit_07_invalid_patch_is_rejected(
+        client: TestClient,
+        db: Session,
+        seeded: None,
+        overrides: dict,
+        field: str,
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.patch(patch_url(created["id"]), json=payload(**overrides))
+    
+>       assert response.status_code == 400, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:198: AssertionError
+___ test_tc_edit_07_invalid_patch_is_rejected[overrides1-split_member_ids] ____
+
+client = <starlette.testclient.TestClient object at 0x000001722E3D2690>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E1ABE30>
+seeded = None, overrides = {'split_member_ids': []}, field = 'split_member_ids'
+
+    @pytest.mark.parametrize(
+        ("overrides", "field"),
+        [
+            ({"amount_minor": 0}, "amount_minor"),
+            ({"split_member_ids": []}, "split_member_ids"),
+            ({"split_member_ids": ["anya", "anya"]}, "split_member_ids"),
+            ({"day": "2027-03-16"}, "day"),
+            ({"payer_member_id": "gleb"}, "payer_member_id"),
+            ({"category_code": "unknown"}, "category_code"),
+        ],
+    )
+    def test_tc_edit_07_invalid_patch_is_rejected(
+        client: TestClient,
+        db: Session,
+        seeded: None,
+        overrides: dict,
+        field: str,
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.patch(patch_url(created["id"]), json=payload(**overrides))
+    
+>       assert response.status_code == 400, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:198: AssertionError
+___ test_tc_edit_07_invalid_patch_is_rejected[overrides2-split_member_ids] ____
+
+client = <starlette.testclient.TestClient object at 0x000001722E1A8C20>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E3546E0>
+seeded = None, overrides = {'split_member_ids': ['anya', 'anya']}
+field = 'split_member_ids'
+
+    @pytest.mark.parametrize(
+        ("overrides", "field"),
+        [
+            ({"amount_minor": 0}, "amount_minor"),
+            ({"split_member_ids": []}, "split_member_ids"),
+            ({"split_member_ids": ["anya", "anya"]}, "split_member_ids"),
+            ({"day": "2027-03-16"}, "day"),
+            ({"payer_member_id": "gleb"}, "payer_member_id"),
+            ({"category_code": "unknown"}, "category_code"),
+        ],
+    )
+    def test_tc_edit_07_invalid_patch_is_rejected(
+        client: TestClient,
+        db: Session,
+        seeded: None,
+        overrides: dict,
+        field: str,
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.patch(patch_url(created["id"]), json=payload(**overrides))
+    
+>       assert response.status_code == 400, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:198: AssertionError
+__________ test_tc_edit_07_invalid_patch_is_rejected[overrides3-day] __________
+
+client = <starlette.testclient.TestClient object at 0x000001722E347350>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E408CE0>
+seeded = None, overrides = {'day': '2027-03-16'}, field = 'day'
+
+    @pytest.mark.parametrize(
+        ("overrides", "field"),
+        [
+            ({"amount_minor": 0}, "amount_minor"),
+            ({"split_member_ids": []}, "split_member_ids"),
+            ({"split_member_ids": ["anya", "anya"]}, "split_member_ids"),
+            ({"day": "2027-03-16"}, "day"),
+            ({"payer_member_id": "gleb"}, "payer_member_id"),
+            ({"category_code": "unknown"}, "category_code"),
+        ],
+    )
+    def test_tc_edit_07_invalid_patch_is_rejected(
+        client: TestClient,
+        db: Session,
+        seeded: None,
+        overrides: dict,
+        field: str,
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.patch(patch_url(created["id"]), json=payload(**overrides))
+    
+>       assert response.status_code == 400, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:198: AssertionError
+____ test_tc_edit_07_invalid_patch_is_rejected[overrides4-payer_member_id] ____
+
+client = <starlette.testclient.TestClient object at 0x000001722E466810>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E408470>
+seeded = None, overrides = {'payer_member_id': 'gleb'}
+field = 'payer_member_id'
+
+    @pytest.mark.parametrize(
+        ("overrides", "field"),
+        [
+            ({"amount_minor": 0}, "amount_minor"),
+            ({"split_member_ids": []}, "split_member_ids"),
+            ({"split_member_ids": ["anya", "anya"]}, "split_member_ids"),
+            ({"day": "2027-03-16"}, "day"),
+            ({"payer_member_id": "gleb"}, "payer_member_id"),
+            ({"category_code": "unknown"}, "category_code"),
+        ],
+    )
+    def test_tc_edit_07_invalid_patch_is_rejected(
+        client: TestClient,
+        db: Session,
+        seeded: None,
+        overrides: dict,
+        field: str,
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.patch(patch_url(created["id"]), json=payload(**overrides))
+    
+>       assert response.status_code == 400, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:198: AssertionError
+_____ test_tc_edit_07_invalid_patch_is_rejected[overrides5-category_code] _____
+
+client = <starlette.testclient.TestClient object at 0x000001722E466660>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E310D10>
+seeded = None, overrides = {'category_code': 'unknown'}, field = 'category_code'
+
+    @pytest.mark.parametrize(
+        ("overrides", "field"),
+        [
+            ({"amount_minor": 0}, "amount_minor"),
+            ({"split_member_ids": []}, "split_member_ids"),
+            ({"split_member_ids": ["anya", "anya"]}, "split_member_ids"),
+            ({"day": "2027-03-16"}, "day"),
+            ({"payer_member_id": "gleb"}, "payer_member_id"),
+            ({"category_code": "unknown"}, "category_code"),
+        ],
+    )
+    def test_tc_edit_07_invalid_patch_is_rejected(
+        client: TestClient,
+        db: Session,
+        seeded: None,
+        overrides: dict,
+        field: str,
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.patch(patch_url(created["id"]), json=payload(**overrides))
+    
+>       assert response.status_code == 400, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:198: AssertionError
+______________ test_tc_edit_08_author_deletes_expense_and_shares ______________
+
+client = <starlette.testclient.TestClient object at 0x000001722E409D60>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E4DB1D0>
+seeded = None
+
+    def test_tc_edit_08_author_deletes_expense_and_shares(
+        client: TestClient, db: Session, seeded: None
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.delete(delete_url(created["id"]))
+    
+>       assert response.status_code == 204
+E       assert 501 == 204
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:214: AssertionError
+_____________________ test_tc_edit_09_delete_permissions ______________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E553DA0>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E4D8B30>
+seeded = None, current_user = {'id': 'boris'}
+
+    def test_tc_edit_09_delete_permissions(
+        client: TestClient, db: Session, seeded: None, current_user
+    ) -> None:
+        created = create_expense(client)
+        current_user["id"] = "boris"
+>       assert client.delete(delete_url(created["id"])).status_code == 403
+E       AssertionError: assert 501 == 403
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+E        +    where <Response [501 Not Implemented]> = delete('/api/v1/expenses/0e52f80c-f3aa-4a2d-afce-b5ddcc94c3e3')
+E        +      where delete = <starlette.testclient.TestClient object at 0x000001722E553DA0>.delete
+E        +      and   '/api/v1/expenses/0e52f80c-f3aa-4a2d-afce-b5ddcc94c3e3' = delete_url('0e52f80c-f3aa-4a2d-afce-b5ddcc94c3e3')
+
+tests\integration\test_edit_expense.py:227: AssertionError
+___________________ test_tc_edit_10_outsider_cannot_delete ____________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E4D9550>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E40A1B0>
+seeded = None, current_user = {'id': 'gleb'}
+
+    def test_tc_edit_10_outsider_cannot_delete(
+        client: TestClient, db: Session, seeded: None, current_user
+    ) -> None:
+        created = create_expense(client)
+        current_user["id"] = "gleb"
+    
+        response = client.delete(delete_url(created["id"]))
+    
+>       assert response.status_code == 404
+E       assert 501 == 404
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:247: AssertionError
+_____________ test_tc_edit_12_equal_timestamps_use_higher_version _____________
+
+client = <starlette.testclient.TestClient object at 0x000001722E4EE7E0>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E57BDD0>
+seeded = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001722E551A00>
+
+    def test_tc_edit_12_equal_timestamps_use_higher_version(
+        client: TestClient, db: Session, seeded: None, monkeypatch
+    ) -> None:
+        created = create_expense(client)
+        fixed = datetime(2027, 3, 20, 10, 0, 0, tzinfo=timezone.utc)
+        monkeypatch.setattr(expenses_domain, "utcnow", lambda: fixed)
+    
+        first = client.patch(
+            patch_url(created["id"]), json=payload(amount_minor=100000)
+        )
+        second = client.patch(
+            patch_url(created["id"]), json=payload(amount_minor=200000)
+        )
+    
+>       assert first.status_code == 200, first.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:277: AssertionError
+____________________ test_tc_edit_13_later_timestamp_wins _____________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E57B230>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E550D10>
+seeded = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001722E553EC0>
+
+    def test_tc_edit_13_later_timestamp_wins(
+        client: TestClient, db: Session, seeded: None, monkeypatch
+    ) -> None:
+        created = create_expense(client)
+        first_time = datetime(2027, 3, 20, 10, 0, 0, tzinfo=timezone.utc)
+        second_time = datetime(2027, 3, 20, 10, 1, 0, tzinfo=timezone.utc)
+    
+        monkeypatch.setattr(expenses_domain, "utcnow", lambda: first_time)
+>       assert (
+            client.patch(
+                patch_url(created["id"]), json=payload(amount_minor=100000)
+            ).status_code
+            == 200
+        )
+E       AssertionError: assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+E        +    where <Response [501 Not Implemented]> = patch('/api/v1/expenses/93fa869c-8ec3-46b9-8d75-c64e68e3ccd6', json={'amount_minor': 100000, 'payer_member_id': 'anya', 'category_code': 'food', 'day': '2027-03-12', ...})
+E        +      where patch = <starlette.testclient.TestClient object at 0x000001722E57B230>.patch
+E        +      and   '/api/v1/expenses/93fa869c-8ec3-46b9-8d75-c64e68e3ccd6' = patch_url('93fa869c-8ec3-46b9-8d75-c64e68e3ccd6')
+E        +      and   {'amount_minor': 100000, 'payer_member_id': 'anya', 'category_code': 'food', 'day': '2027-03-12', ...} = payload(amount_minor=100000)
+
+tests\integration\test_edit_expense.py:295: AssertionError
+__________ test_tc_edit_14_patch_keeps_created_at_and_bumps_version ___________
+
+client = <starlette.testclient.TestClient object at 0x000001722E578740>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E58C140>
+seeded = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001722E58EBD0>
+
+    def test_tc_edit_14_patch_keeps_created_at_and_bumps_version(
+        client: TestClient, db: Session, seeded: None, monkeypatch
+    ) -> None:
+        created = create_expense(client)
+        db.expire_all()
+        before = db.get(Expense, created["id"])
+        assert before is not None
+        created_at = as_utc(before.created_at)
+        fixed = datetime(2027, 3, 20, 10, 0, 0, tzinfo=timezone.utc)
+        monkeypatch.setattr(expenses_domain, "utcnow", lambda: fixed)
+    
+        response = client.patch(
+            patch_url(created["id"]), json=payload(amount_minor=100000)
+        )
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:332: AssertionError
+____________________ test_tc_edit_16_patch_response_shape _____________________
+
+client = <starlette.testclient.TestClient object at 0x000001722E57B980>
+seeded = None
+
+    def test_tc_edit_16_patch_response_shape(
+        client: TestClient, seeded: None
+    ) -> None:
+        created = create_expense(client)
+    
+        response = client.patch(
+            patch_url(created["id"]),
+            json=payload(amount_minor=100000, split_member_ids=["anya", "boris"]),
+        )
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_edit_expense.py:351: AssertionError
+______________ test_tc_edit_17_delete_removes_shares_explicitly _______________
+
+client = <starlette.testclient.TestClient object at 0x000001722E5DE540>
+db = <sqlalchemy.orm.session.Session object at 0x000001722E5516D0>
+seeded = None
+
+    def test_tc_edit_17_delete_removes_shares_explicitly(
+        client: TestClient, db: Session, seeded: None
+    ) -> None:
+        created = create_expense(client)
+        assert rows_count(db, ExpenseShare) == 2
+    
+>       assert client.delete(delete_url(created["id"])).status_code == 204
+E       AssertionError: assert 501 == 204
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+E        +    where <Response [501 Not Implemented]> = delete('/api/v1/expenses/7fce07b5-673e-4b3a-b11b-e3139f096020')
+E        +      where delete = <starlette.testclient.TestClient object at 0x000001722E5DE540>.delete
+E        +      and   '/api/v1/expenses/7fce07b5-673e-4b3a-b11b-e3139f096020' = delete_url('7fce07b5-673e-4b3a-b11b-e3139f096020')
+
+tests\integration\test_edit_expense.py:373: AssertionError
+______ test_tc_edit_15_recalculate_shares[90000-members0-anya-expected0] ______
+
+amount_minor = 90000
+members = [<app.infra.models.TripMember object at 0x000001722DF94890>, <app.infra.models.TripMember object at 0x000001722DF3AB40>, <app.infra.models.TripMember object at 0x000001722DF94BC0>]
+payer_id = 'anya', expected = {'anya': 30000, 'boris': 30000, 'vera': 30000}
+
+    @pytest.mark.parametrize(
+        ("amount_minor", "members", "payer_id", "expected"),
+        [
+            (
+                90000,
+                [member("anya", 10), member("boris", 11), member("vera", 12)],
+                "anya",
+                {"anya": 30000, "boris": 30000, "vera": 30000},
+            ),
+            (
+                300001,
+                [member("boris", 11), member("anya", 10)],
+                "anya",
+                {"anya": 150001, "boris": 150000},
+            ),
+            (
+                90000,
+                [member("anya", 10)],
+                "anya",
+                {"anya": 90000},
+            ),
+            (
+                101,
+                [member("boris", 11), member("anya", 10)],
+                "vera",
+                {"anya": 51, "boris": 50},
+            ),
+        ],
+    )
+    def test_tc_edit_15_recalculate_shares(
+        amount_minor: int,
+        members: list[TripMember],
+        payer_id: str,
+        expected: dict[str, int],
+    ) -> None:
+>       shares = calculate_shares(amount_minor, members, payer_id)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_expense_update.py:58: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+amount_minor = 90000
+members = [<app.infra.models.TripMember object at 0x000001722DF94890>, <app.infra.models.TripMember object at 0x000001722DF3AB40>, <app.infra.models.TripMember object at 0x000001722DF94BC0>]
+payer_id = 'anya'
+
+    def calculate_shares(
+        amount_minor: int,
+        members: Sequence[object],
+        payer_id: str,
+    ) -> list[SplitShare]:
+        """Пересчитывает доли тем же правилом, что и создание расхода."""
+>       raise NotImplementedError("пересчёт долей ещё не реализован")
+E       NotImplementedError: пересчёт долей ещё не реализован
+
+app\domain\expenses.py:137: NotImplementedError
+_____ test_tc_edit_15_recalculate_shares[300001-members1-anya-expected1] ______
+
+amount_minor = 300001
+members = [<app.infra.models.TripMember object at 0x000001722DF94A10>, <app.infra.models.TripMember object at 0x000001722DF63530>]
+payer_id = 'anya', expected = {'anya': 150001, 'boris': 150000}
+
+    @pytest.mark.parametrize(
+        ("amount_minor", "members", "payer_id", "expected"),
+        [
+            (
+                90000,
+                [member("anya", 10), member("boris", 11), member("vera", 12)],
+                "anya",
+                {"anya": 30000, "boris": 30000, "vera": 30000},
+            ),
+            (
+                300001,
+                [member("boris", 11), member("anya", 10)],
+                "anya",
+                {"anya": 150001, "boris": 150000},
+            ),
+            (
+                90000,
+                [member("anya", 10)],
+                "anya",
+                {"anya": 90000},
+            ),
+            (
+                101,
+                [member("boris", 11), member("anya", 10)],
+                "vera",
+                {"anya": 51, "boris": 50},
+            ),
+        ],
+    )
+    def test_tc_edit_15_recalculate_shares(
+        amount_minor: int,
+        members: list[TripMember],
+        payer_id: str,
+        expected: dict[str, int],
+    ) -> None:
+>       shares = calculate_shares(amount_minor, members, payer_id)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_expense_update.py:58: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+amount_minor = 300001
+members = [<app.infra.models.TripMember object at 0x000001722DF94A10>, <app.infra.models.TripMember object at 0x000001722DF63530>]
+payer_id = 'anya'
+
+    def calculate_shares(
+        amount_minor: int,
+        members: Sequence[object],
+        payer_id: str,
+    ) -> list[SplitShare]:
+        """Пересчитывает доли тем же правилом, что и создание расхода."""
+>       raise NotImplementedError("пересчёт долей ещё не реализован")
+E       NotImplementedError: пересчёт долей ещё не реализован
+
+app\domain\expenses.py:137: NotImplementedError
+______ test_tc_edit_15_recalculate_shares[90000-members2-anya-expected2] ______
+
+amount_minor = 90000
+members = [<app.infra.models.TripMember object at 0x000001722DF63E00>]
+payer_id = 'anya', expected = {'anya': 90000}
+
+    @pytest.mark.parametrize(
+        ("amount_minor", "members", "payer_id", "expected"),
+        [
+            (
+                90000,
+                [member("anya", 10), member("boris", 11), member("vera", 12)],
+                "anya",
+                {"anya": 30000, "boris": 30000, "vera": 30000},
+            ),
+            (
+                300001,
+                [member("boris", 11), member("anya", 10)],
+                "anya",
+                {"anya": 150001, "boris": 150000},
+            ),
+            (
+                90000,
+                [member("anya", 10)],
+                "anya",
+                {"anya": 90000},
+            ),
+            (
+                101,
+                [member("boris", 11), member("anya", 10)],
+                "vera",
+                {"anya": 51, "boris": 50},
+            ),
+        ],
+    )
+    def test_tc_edit_15_recalculate_shares(
+        amount_minor: int,
+        members: list[TripMember],
+        payer_id: str,
+        expected: dict[str, int],
+    ) -> None:
+>       shares = calculate_shares(amount_minor, members, payer_id)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_expense_update.py:58: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+amount_minor = 90000
+members = [<app.infra.models.TripMember object at 0x000001722DF63E00>]
+payer_id = 'anya'
+
+    def calculate_shares(
+        amount_minor: int,
+        members: Sequence[object],
+        payer_id: str,
+    ) -> list[SplitShare]:
+        """Пересчитывает доли тем же правилом, что и создание расхода."""
+>       raise NotImplementedError("пересчёт долей ещё не реализован")
+E       NotImplementedError: пересчёт долей ещё не реализован
+
+app\domain\expenses.py:137: NotImplementedError
+_______ test_tc_edit_15_recalculate_shares[101-members3-vera-expected3] _______
+
+amount_minor = 101
+members = [<app.infra.models.TripMember object at 0x000001722DF61280>, <app.infra.models.TripMember object at 0x000001722DF60890>]
+payer_id = 'vera', expected = {'anya': 51, 'boris': 50}
+
+    @pytest.mark.parametrize(
+        ("amount_minor", "members", "payer_id", "expected"),
+        [
+            (
+                90000,
+                [member("anya", 10), member("boris", 11), member("vera", 12)],
+                "anya",
+                {"anya": 30000, "boris": 30000, "vera": 30000},
+            ),
+            (
+                300001,
+                [member("boris", 11), member("anya", 10)],
+                "anya",
+                {"anya": 150001, "boris": 150000},
+            ),
+            (
+                90000,
+                [member("anya", 10)],
+                "anya",
+                {"anya": 90000},
+            ),
+            (
+                101,
+                [member("boris", 11), member("anya", 10)],
+                "vera",
+                {"anya": 51, "boris": 50},
+            ),
+        ],
+    )
+    def test_tc_edit_15_recalculate_shares(
+        amount_minor: int,
+        members: list[TripMember],
+        payer_id: str,
+        expected: dict[str, int],
+    ) -> None:
+>       shares = calculate_shares(amount_minor, members, payer_id)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_expense_update.py:58: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+amount_minor = 101
+members = [<app.infra.models.TripMember object at 0x000001722DF61280>, <app.infra.models.TripMember object at 0x000001722DF60890>]
+payer_id = 'vera'
+
+    def calculate_shares(
+        amount_minor: int,
+        members: Sequence[object],
+        payer_id: str,
+    ) -> list[SplitShare]:
+        """Пересчитывает доли тем же правилом, что и создание расхода."""
+>       raise NotImplementedError("пересчёт долей ещё не реализован")
+E       NotImplementedError: пересчёт долей ещё не реализован
+
+app\domain\expenses.py:137: NotImplementedError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  d:\repos\aidev-focus2334\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_01_recalculates_shares_and_balances
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_02_remainder_is_recalculated
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_03_author_edits_own_expense
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_04_member_cannot_edit_foreign_expense
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_05_owner_can_edit_any_expense
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_06_outsider_gets_404_without_data
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_07_invalid_patch_is_rejected[overrides0-amount_minor]
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_07_invalid_patch_is_rejected[overrides1-split_member_ids]
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_07_invalid_patch_is_rejected[overrides2-split_member_ids]
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_07_invalid_patch_is_rejected[overrides3-day]
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_07_invalid_patch_is_rejected[overrides4-payer_member_id]
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_07_invalid_patch_is_rejected[overrides5-category_code]
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_08_author_deletes_expense_and_shares
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_09_delete_permissions
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_10_outsider_cannot_delete
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_12_equal_timestamps_use_higher_version
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_13_later_timestamp_wins
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_14_patch_keeps_created_at_and_bumps_version
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_16_patch_response_shape
+FAILED tests/integration/test_edit_expense.py::test_tc_edit_17_delete_removes_shares_explicitly
+FAILED tests/unit/test_expense_update.py::test_tc_edit_15_recalculate_shares[90000-members0-anya-expected0]
+FAILED tests/unit/test_expense_update.py::test_tc_edit_15_recalculate_shares[300001-members1-anya-expected1]
+FAILED tests/unit/test_expense_update.py::test_tc_edit_15_recalculate_shares[90000-members2-anya-expected2]
+FAILED tests/unit/test_expense_update.py::test_tc_edit_15_recalculate_shares[101-members3-vera-expected3]
+24 failed, 51 passed, 1 warning in 0.99s

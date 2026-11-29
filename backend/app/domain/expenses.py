@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from uuid import uuid4
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.money_split import SplitShare, split_equally
 from app.infra import repositories as repo
-from app.infra.models import Expense, ExpenseShare
+from app.infra.models import Expense, ExpenseShare, utcnow
 
 
 class ExpenseError(Exception):
@@ -125,3 +126,31 @@ def create_expense(
         day=draft.day,
         shares=shares,
     )
+
+
+def calculate_shares(
+    amount_minor: int,
+    members: Sequence[object],
+    payer_id: str,
+) -> list[SplitShare]:
+    """Пересчитывает доли тем же правилом, что и создание расхода."""
+    raise NotImplementedError("пересчёт долей ещё не реализован")
+
+
+def update_expense(
+    session: Session,
+    current_user_id: str,
+    expense_id: str,
+    draft: ExpenseDraft,
+) -> CreatedExpense:
+    """Меняет расход и заменяет доли в одной транзакции (ФТ-22, ФТ-34)."""
+    raise NotImplementedError("изменение расхода ещё не реализовано")
+
+
+def delete_expense(
+    session: Session,
+    current_user_id: str,
+    expense_id: str,
+) -> None:
+    """Удаляет расход и его доли в одной транзакции (ФТ-23)."""
+    raise NotImplementedError("удаление расхода ещё не реализовано")
