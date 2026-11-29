@@ -1,0 +1,252 @@
+FFFF.F...........FFF.........................FFFF.                       [100%]
+================================== FAILURES ===================================
+__________________ test_tc_bal_03_balances_match_design_data __________________
+
+client = <starlette.testclient.TestClient object at 0x000001B13B842990>
+seeded = None, seeded_expenses = None
+
+    def test_tc_bal_03_balances_match_design_data(
+        client: TestClient, seeded: None, seeded_expenses: None
+    ) -> None:
+        response = client.get(BALANCES_URL)
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_balances_api.py:23: AssertionError
+________________ test_tc_bal_08_settlement_matches_design_data ________________
+
+client = <starlette.testclient.TestClient object at 0x000001B13B870260>
+seeded = None, seeded_expenses = None
+
+    def test_tc_bal_08_settlement_matches_design_data(
+        client: TestClient, seeded: None, seeded_expenses: None
+    ) -> None:
+        response = client.get(SETTLEMENT_URL)
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_balances_api.py:49: AssertionError
+________ test_tc_bal_09_empty_trip_has_zero_balances_and_no_transfers _________
+
+client = <starlette.testclient.TestClient object at 0x000001B13B8B3E00>
+seeded = None
+
+    def test_tc_bal_09_empty_trip_has_zero_balances_and_no_transfers(
+        client: TestClient, seeded: None
+    ) -> None:
+        balances_response = client.get(BALANCES_URL)
+        settlement_response = client.get(SETTLEMENT_URL)
+    
+>       assert balances_response.status_code == 200, balances_response.text
+E       AssertionError: {"detail":"not implemented"}
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_balances_api.py:68: AssertionError
+________________ test_tc_bal_10_outsider_gets_404_without_data ________________
+
+client = <starlette.testclient.TestClient object at 0x000001B13B8F04A0>
+seeded = None, seeded_expenses = None, current_user = {'id': 'gleb'}
+
+    def test_tc_bal_10_outsider_gets_404_without_data(
+        client: TestClient, seeded: None, seeded_expenses: None, current_user
+    ) -> None:
+        current_user["id"] = "gleb"
+    
+        for url in (BALANCES_URL, SETTLEMENT_URL):
+            response = client.get(url)
+    
+>           assert response.status_code == 404
+E           assert 501 == 404
+E            +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_balances_api.py:86: AssertionError
+____________________ test_tc_bal_12_endpoints_do_not_write ____________________
+
+client = <starlette.testclient.TestClient object at 0x000001B13B8F2C60>
+db = <sqlalchemy.orm.session.Session object at 0x000001B13B97DA00>
+seeded = None, seeded_expenses = None
+
+    def test_tc_bal_12_endpoints_do_not_write(
+        client: TestClient, db: Session, seeded: None, seeded_expenses: None
+    ) -> None:
+        expenses_before = rows_count(db, Expense)
+        shares_before = rows_count(db, ExpenseShare)
+    
+>       assert client.get(BALANCES_URL).status_code == 200
+E       AssertionError: assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+E        +    where <Response [501 Not Implemented]> = get('/api/v1/trips/trip_kazan/balances')
+E        +      where get = <starlette.testclient.TestClient object at 0x000001B13B8F2C60>.get
+
+tests\integration\test_balances_api.py:110: AssertionError
+___________ test_tc_bal_01_trip_without_expenses_has_zero_balances ____________
+
+    def test_tc_bal_01_trip_without_expenses_has_zero_balances() -> None:
+>       balances = compute_balances(
+            [("anya", "Аня"), ("boris", "Борис")],
+            paid_minor={},
+            shares_minor={},
+        )
+
+tests\unit\test_balances.py:9: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+members = [('anya', 'Аня'), ('boris', 'Борис')], paid_minor = {}
+shares_minor = {}
+
+    def compute_balances(
+        members: Sequence[tuple[str, str]],
+        paid_minor: Mapping[str, int],
+        shares_minor: Mapping[str, int],
+    ) -> list[Balance]:
+        """Считает баланс участника как «оплачено минус доли» (ФТ-26)."""
+>       raise NotImplementedError("балансы ещё не реализованы")
+E       NotImplementedError: балансы ещё не реализованы
+
+app\domain\balances.py:20: NotImplementedError
+_________________ test_tc_bal_02_balance_is_paid_minus_shares _________________
+
+    def test_tc_bal_02_balance_is_paid_minus_shares() -> None:
+>       balances = compute_balances(
+            [("anya", "Аня")],
+            paid_minor={"anya": 1000},
+            shares_minor={"anya": 300},
+        )
+
+tests\unit\test_balances.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+members = [('anya', 'Аня')], paid_minor = {'anya': 1000}
+shares_minor = {'anya': 300}
+
+    def compute_balances(
+        members: Sequence[tuple[str, str]],
+        paid_minor: Mapping[str, int],
+        shares_minor: Mapping[str, int],
+    ) -> list[Balance]:
+        """Считает баланс участника как «оплачено минус доли» (ФТ-26)."""
+>       raise NotImplementedError("балансы ещё не реализованы")
+E       NotImplementedError: балансы ещё не реализованы
+
+app\domain\balances.py:20: NotImplementedError
+_____________________ test_tc_bal_07_balances_sum_to_zero _____________________
+
+    def test_tc_bal_07_balances_sum_to_zero() -> None:
+>       balances = compute_balances(
+            [("anya", "Аня"), ("boris", "Борис"), ("vera", "Вера")],
+            paid_minor={"anya": 300000, "boris": 120000},
+            shares_minor={"anya": 210000, "boris": 210000, "vera": 0},
+        )
+
+tests\unit\test_balances.py:38: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+members = [('anya', 'Аня'), ('boris', 'Борис'), ('vera', 'Вера')]
+paid_minor = {'anya': 300000, 'boris': 120000}
+shares_minor = {'anya': 210000, 'boris': 210000, 'vera': 0}
+
+    def compute_balances(
+        members: Sequence[tuple[str, str]],
+        paid_minor: Mapping[str, int],
+        shares_minor: Mapping[str, int],
+    ) -> list[Balance]:
+        """Считает баланс участника как «оплачено минус доли» (ФТ-26)."""
+>       raise NotImplementedError("балансы ещё не реализованы")
+E       NotImplementedError: балансы ещё не реализованы
+
+app\domain\balances.py:20: NotImplementedError
+______________ test_tc_bal_04_settlement_collapses_net_balances _______________
+
+    def test_tc_bal_04_settlement_collapses_net_balances() -> None:
+>       transfers = build_settlement([("anya", 700), ("boris", -500), ("vera", -200)])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_settlement.py:12: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+balances = [('anya', 700), ('boris', -500), ('vera', -200)]
+
+    def build_settlement(balances: Sequence[tuple[str, int]]) -> list[Transfer]:
+        """Сворачивает net-балансы в детерминированную подсказку «кто кому» (ФТ-27)."""
+>       raise NotImplementedError("подсказка «кто кому» ещё не реализована")
+E       NotImplementedError: подсказка «кто кому» ещё не реализована
+
+app\domain\settlement.py:14: NotImplementedError
+_____________ test_tc_bal_05_zero_balances_give_empty_settlement ______________
+
+    def test_tc_bal_05_zero_balances_give_empty_settlement() -> None:
+>       assert build_settlement([("anya", 0), ("boris", 0), ("vera", 0)]) == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_settlement.py:21: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+balances = [('anya', 0), ('boris', 0), ('vera', 0)]
+
+    def build_settlement(balances: Sequence[tuple[str, int]]) -> list[Transfer]:
+        """Сворачивает net-балансы в детерминированную подсказку «кто кому» (ФТ-27)."""
+>       raise NotImplementedError("подсказка «кто кому» ещё не реализована")
+E       NotImplementedError: подсказка «кто кому» ещё не реализована
+
+app\domain\settlement.py:14: NotImplementedError
+__________ test_tc_bal_06_equal_balances_are_ordered_by_member_order __________
+
+    def test_tc_bal_06_equal_balances_are_ordered_by_member_order() -> None:
+>       transfers = build_settlement([("anya", 500), ("boris", 500), ("vera", -1000)])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_settlement.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+balances = [('anya', 500), ('boris', 500), ('vera', -1000)]
+
+    def build_settlement(balances: Sequence[tuple[str, int]]) -> list[Transfer]:
+        """Сворачивает net-балансы в детерминированную подсказку «кто кому» (ФТ-27)."""
+>       raise NotImplementedError("подсказка «кто кому» ещё не реализована")
+E       NotImplementedError: подсказка «кто кому» ещё не реализована
+
+app\domain\settlement.py:14: NotImplementedError
+____________________ test_tc_bal_07_settlement_invariants _____________________
+
+    def test_tc_bal_07_settlement_invariants() -> None:
+>       transfers = build_settlement([("anya", 700), ("boris", -500), ("vera", -200)])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_settlement.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+balances = [('anya', 700), ('boris', -500), ('vera', -200)]
+
+    def build_settlement(balances: Sequence[tuple[str, int]]) -> list[Transfer]:
+        """Сворачивает net-балансы в детерминированную подсказку «кто кому» (ФТ-27)."""
+>       raise NotImplementedError("подсказка «кто кому» ещё не реализована")
+E       NotImplementedError: подсказка «кто кому» ещё не реализована
+
+app\domain\settlement.py:14: NotImplementedError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  d:\repos\aidev-focus2334\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_balances_api.py::test_tc_bal_03_balances_match_design_data
+FAILED tests/integration/test_balances_api.py::test_tc_bal_08_settlement_matches_design_data
+FAILED tests/integration/test_balances_api.py::test_tc_bal_09_empty_trip_has_zero_balances_and_no_transfers
+FAILED tests/integration/test_balances_api.py::test_tc_bal_10_outsider_gets_404_without_data
+FAILED tests/integration/test_balances_api.py::test_tc_bal_12_endpoints_do_not_write
+FAILED tests/unit/test_balances.py::test_tc_bal_01_trip_without_expenses_has_zero_balances
+FAILED tests/unit/test_balances.py::test_tc_bal_02_balance_is_paid_minus_shares
+FAILED tests/unit/test_balances.py::test_tc_bal_07_balances_sum_to_zero - Not...
+FAILED tests/unit/test_settlement.py::test_tc_bal_04_settlement_collapses_net_balances
+FAILED tests/unit/test_settlement.py::test_tc_bal_05_zero_balances_give_empty_settlement
+FAILED tests/unit/test_settlement.py::test_tc_bal_06_equal_balances_are_ordered_by_member_order
+FAILED tests/unit/test_settlement.py::test_tc_bal_07_settlement_invariants - ...
+12 failed, 38 passed, 1 warning in 0.51s

@@ -48,10 +48,10 @@ def seeded(db: Session) -> None:
 
     db.add_all(
         [
-            User(id="anya"),
-            User(id="boris"),
-            User(id="vera"),
-            User(id="gleb"),
+            User(id="anya", name="Аня"),
+            User(id="boris", name="Борис"),
+            User(id="vera", name="Вера"),
+            User(id="gleb", name="Глеб"),
         ]
     )
     db.add(Trip(id="trip_kazan", start_date=date(2027, 3, 12), end_date=date(2027, 3, 15)))
@@ -93,6 +93,44 @@ def seeded(db: Session) -> None:
             Category(code="transport", title="Транспорт"),
             Category(code="excursions", title="Экскурсии"),
             Category(code="other", title="Прочее"),
+        ]
+    )
+    db.commit()
+
+
+@pytest.fixture
+def seeded_expenses(db: Session, seeded: None) -> None:
+    """Расходы Р-1 и Р-2 из design.md: балансы Аня +900 ₽, Борис −900 ₽."""
+    from app.infra.models import Expense, ExpenseShare
+
+    db.add_all(
+        [
+            Expense(
+                id="exp_1",
+                trip_id="trip_kazan",
+                amount_minor=300000,
+                payer_id="anya",
+                category_code="food",
+                day_id="day_12",
+                author_id="anya",
+            ),
+            Expense(
+                id="exp_2",
+                trip_id="trip_kazan",
+                amount_minor=120000,
+                payer_id="boris",
+                category_code="excursions",
+                day_id="day_12",
+                author_id="boris",
+            ),
+        ]
+    )
+    db.add_all(
+        [
+            ExpenseShare(expense_id="exp_1", member_id="anya", share_minor=150000),
+            ExpenseShare(expense_id="exp_1", member_id="boris", share_minor=150000),
+            ExpenseShare(expense_id="exp_2", member_id="anya", share_minor=60000),
+            ExpenseShare(expense_id="exp_2", member_id="boris", share_minor=60000),
         ]
     )
     db.commit()
