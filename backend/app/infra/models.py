@@ -1,0 +1,98 @@
+from datetime import date, datetime, timezone
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+
+
+class Trip(Base):
+    __tablename__ = "trips"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+
+
+class TripMember(Base):
+    __tablename__ = "trip_members"
+    __table_args__ = (UniqueConstraint("trip_id", "user_id", name="uq_members_trip_user"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class Day(Base):
+    __tablename__ = "days"
+    __table_args__ = (UniqueConstraint("trip_id", "date", name="uq_days_trip_date"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id"), nullable=False)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    code: Mapped[str] = mapped_column(String(32), primary_key=True)
+    title: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class Expense(Base):
+    __tablename__ = "expenses"
+    __table_args__ = (
+        CheckConstraint("amount_minor > 0", name="ck_expenses_amount_positive"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id"), nullable=False)
+    amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    payer_id: Mapped[str] = mapped_column(ForeignKey("trip_members.id"), nullable=False)
+    category_code: Mapped[str] = mapped_column(
+        ForeignKey("categories.code"), nullable=False
+    )
+    day_id: Mapped[str] = mapped_column(ForeignKey("days.id"), nullable=False)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class ExpenseShare(Base):
+    __tablename__ = "expense_shares"
+    __table_args__ = (
+        CheckConstraint("share_minor >= 0", name="ck_shares_non_negative"),
+    )
+
+    expense_id: Mapped[str] = mapped_column(
+        ForeignKey("expenses.id", ondelete="CASCADE"), primary_key=True
+    )
+    member_id: Mapped[str] = mapped_column(
+        ForeignKey("trip_members.id"), primary_key=True
+    )
+    share_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
