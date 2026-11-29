@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from app.api.balances import router as balances_router
 from app.api.deps import UnauthorizedError
 from app.api.expenses import router as expenses_router
+from app.domain.errors import NotFoundError
 from app.domain.expenses import ExpenseNotFoundError, ExpenseValidationError
 
 app = FastAPI(title="Поездка вместе", version="0.1.0")
@@ -32,6 +33,14 @@ async def handle_expense_validation(
 async def handle_expense_not_found(
     request: Request, exc: ExpenseNotFoundError
 ) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"error": {"code": "not_found", "message": "Не найдено"}},
+    )
+
+
+@app.exception_handler(NotFoundError)
+async def handle_not_found(request: Request, exc: NotFoundError) -> JSONResponse:
     return JSONResponse(
         status_code=404,
         content={"error": {"code": "not_found", "message": "Не найдено"}},

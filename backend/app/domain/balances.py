@@ -16,5 +16,22 @@ def compute_balances(
     paid_minor: Mapping[str, int],
     shares_minor: Mapping[str, int],
 ) -> list[Balance]:
-    """Считает баланс участника как «оплачено минус доли» (ФТ-26)."""
-    raise NotImplementedError("балансы ещё не реализованы")
+    """Считает баланс участника как «оплачено минус доли» (ФТ-26).
+
+    Порядок результата повторяет порядок ``members``: он приходит из
+    репозитория уже отсортированным по ``joined_at``, затем ``id``.
+    """
+    balances: list[Balance] = []
+    for member_id, name in members:
+        paid = int(paid_minor.get(member_id, 0))
+        shares = int(shares_minor.get(member_id, 0))
+        balances.append(
+            Balance(
+                member_id=member_id,
+                name=name,
+                paid_minor=paid,
+                shares_minor=shares,
+                balance_minor=paid - shares,
+            )
+        )
+    return balances
