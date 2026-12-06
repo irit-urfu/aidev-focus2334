@@ -54,7 +54,17 @@ def seeded(db: Session) -> None:
             User(id="gleb", name="Глеб"),
         ]
     )
-    db.add(Trip(id="trip_kazan", start_date=date(2027, 3, 12), end_date=date(2027, 3, 15)))
+    db.add(
+        Trip(
+            id="trip_kazan",
+            title="Казань",
+            destination="Казань",
+            start_date=date(2027, 3, 12),
+            end_date=date(2027, 3, 15),
+            currency="RUB",
+            owner_id="anya",
+        )
+    )
     db.add_all(
         [
             TripMember(
@@ -144,6 +154,21 @@ def client(session_factory, current_user) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_current_user_id] = lambda: current_user["id"]
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def anon_client(session_factory) -> Iterator[TestClient]:
+    """Клиент без подмены текущего пользователя: проверяет 401 без токена."""
+
+    def override_session() -> Iterator[Session]:
+        with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_session
+    app.dependency_overrides.pop(get_current_user_id, None)
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

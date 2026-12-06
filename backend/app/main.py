@@ -5,12 +5,14 @@ from fastapi.responses import JSONResponse
 from app.api.balances import router as balances_router
 from app.api.deps import UnauthorizedError
 from app.api.expenses import router as expenses_router
+from app.api.trips import router as trips_router
 from app.domain.errors import ForbiddenError, NotFoundError
 from app.domain.expenses import ExpenseNotFoundError, ExpenseValidationError
 
 app = FastAPI(title="Поездка вместе", version="0.1.0")
 app.include_router(expenses_router, prefix="/api/v1")
 app.include_router(balances_router, prefix="/api/v1")
+app.include_router(trips_router, prefix="/api/v1")
 
 
 @app.exception_handler(ExpenseValidationError)
