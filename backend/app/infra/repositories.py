@@ -131,3 +131,38 @@ def delete_expense(session: Session, expense: Expense) -> None:
     except Exception:
         session.rollback()
         raise
+
+
+def create_trip(
+    session: Session, trip: Trip, owner: TripMember, days: Iterable[Day]
+) -> None:
+    """Пишет поездку, владельца и дни в одной транзакции (ФТ-1, ФТ-2)."""
+    try:
+        session.add(trip)
+        session.add(owner)
+        session.add_all(list(days))
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def get_trip_members(
+    session: Session, trip_id: str
+) -> list[tuple[str, str | None, str]]:
+    """Состав поездки в порядке joined_at, затем id; имя — из USER.name, если оно есть."""
+    rows = session.execute(
+        select(TripMember.id, User.name, TripMember.role)
+        .outerjoin(User, User.id == TripMember.user_id)
+        .where(TripMember.trip_id == trip_id)
+        .order_by(TripMember.joined_at, TripMember.id)
+    ).all()
+    return [(member_id, name, role) for member_id, name, role in rows]
+
+
+def get_trip_days(session: Session, trip_id: str) -> list[date]:
+    """Даты дней поездки по возрастанию (ФТ-2)."""
+    days = session.scalars(
+        select(Day.date).where(Day.trip_id == trip_id).order_by(Day.date)
+    ).all()
+    return list(days)

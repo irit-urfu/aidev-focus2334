@@ -1,18 +1,109 @@
-"""Маршруты эпика С-4 «Создание поездки и дней».
+"""Маршруты эпика С-4 «Создание поездки и дней» (ФТ-1, ФТ-2, ФТ-32)."""
 
-Заглушка красного коммита: маршруты объявлены, поведение отсутствует (501).
-"""
+from datetime import date
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user_id, get_session
+from app.domain.trips import (
+    CreatedTrip,
+    TripDraft,
+    TripView,
+    create_trip,
+    load_trip_for_user,
+)
+
 
 router = APIRouter(tags=["trips"])
 
 
-@router.post("/trips")
-def create_trip_endpoint() -> None:
-    raise HTTPException(status_code=501, detail="Not implemented")
+class TripCreateRequest(BaseModel):
+    title: str
+    destination: str
+    start_date: date
+    end_date: date
+    currency: str
 
 
-@router.get("/trips/{trip_id}")
-def get_trip_endpoint(trip_id: str) -> None:
-    raise HTTPException(status_code=501, detail="Not implemented")
+class TripResponse(BaseModel):
+    id: str
+    title: str
+    destination: str
+    start_date: date
+    end_date: date
+    currency: str
+    owner_member_id: str
+    members_count: int
+    days_count: int
+
+
+class TripMemberItem(BaseModel):
+    member_id: str
+    name: str
+    role: str
+
+
+class TripDetailResponse(TripResponse):
+    members: list[TripMemberItem]
+    days: list[date]
+
+
+def _draft(payload: TripCreateRequest) -> TripDraft:
+    return TripDraft(
+        title=payload.title,
+        destination=payload.destination,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        currency=payload.currency,
+    )
+
+
+def _created_response(created: CreatedTrip) -> TripResponse:
+    return TripResponse(
+        id=created.id,
+        title=created.title,
+        destination=created.destination,
+        start_date=created.start_date,
+        end_date=created.end_date,
+        currency=created.currency,
+        owner_member_id=created.owner_member_id,
+        members_count=created.members_count,
+        days_count=created.days_count,
+    )
+
+
+@router.post("/trips", response_model=TripResponse, status_code=201)
+def create_trip_endpoint(
+    payload: TripCreateRequest,
+    session: Session = Depends(get_session),
+    current_user_id: str = Depends(get_current_user_id),
+) -> TripResponse:
+    created = create_trip(session, current_user_id, _draft(payload))
+    return _created_response(created)
+
+
+@router.get("/trips/{trip_id}", response_model=TripDetailResponse)
+def get_trip_endpoint(
+    trip_id: str,
+    session: Session = Depends(get_session),
+    current_user_id: str = Depends(get_current_user_id),
+) -> TripDetailResponse:
+    view: TripView = load_trip_for_user(session, current_user_id, trip_id)
+    return TripDetailResponse(
+        id=view.id,
+        title=view.title,
+        destination=view.destination,
+        start_date=view.start_date,
+        end_date=view.end_date,
+        currency=view.currency,
+        owner_member_id=view.owner_member_id,
+        members_count=view.members_count,
+        days_count=view.days_count,
+        members=[
+            TripMemberItem(member_id=item.member_id, name=item.name, role=item.role)
+            for item in view.members
+        ],
+        days=view.days,
+    )

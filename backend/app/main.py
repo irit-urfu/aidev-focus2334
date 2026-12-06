@@ -8,6 +8,7 @@ from app.api.expenses import router as expenses_router
 from app.api.trips import router as trips_router
 from app.domain.errors import ForbiddenError, NotFoundError
 from app.domain.expenses import ExpenseNotFoundError, ExpenseValidationError
+from app.domain.trips import TripValidationError
 
 app = FastAPI(title="Поездка вместе", version="0.1.0")
 app.include_router(expenses_router, prefix="/api/v1")
@@ -18,6 +19,22 @@ app.include_router(trips_router, prefix="/api/v1")
 @app.exception_handler(ExpenseValidationError)
 async def handle_expense_validation(
     request: Request, exc: ExpenseValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={
+            "error": {
+                "code": "validation_failed",
+                "message": "Проверьте поля",
+                "fields": [{"field": exc.field, "message": exc.message}],
+            }
+        },
+    )
+
+
+@app.exception_handler(TripValidationError)
+async def handle_trip_validation(
+    request: Request, exc: TripValidationError
 ) -> JSONResponse:
     return JSONResponse(
         status_code=400,
