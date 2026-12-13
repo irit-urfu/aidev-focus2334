@@ -1,0 +1,413 @@
+.................FFFFFFFFF.....................FFFFFFF.................. [ 74%]
+...................FFFFFF                                                [100%]
+================================== FAILURES ===================================
+___________________ test_create_trip_returns_owner_and_days ___________________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9B63CE0>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9B81310>
+
+    def test_create_trip_returns_owner_and_days(client, db):
+        response = client.post("/api/v1/trips", json=payload())
+    
+>       assert response.status_code == 201
+E       assert 501 == 201
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:27: AssertionError
+_____________________ test_owner_member_is_the_only_owner _____________________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9B608F0>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9BAB650>
+
+    def test_owner_member_is_the_only_owner(client, db):
+        response = client.post("/api/v1/trips", json=payload())
+        body = response.json()
+    
+        owners = db.scalars(
+            select(TripMember).where(
+>               TripMember.trip_id == body["id"], TripMember.role == "owner"
+                                      ^^^^^^^^^^
+            )
+        ).all()
+E       KeyError: 'id'
+
+tests\integration\test_create_trip.py:65: KeyError
+____________________ test_single_day_trip_creates_one_day _____________________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9B835F0>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9C441D0>
+
+    def test_single_day_trip_creates_one_day(client, db):
+        response = client.post(
+            "/api/v1/trips",
+            json=payload(start_date="2027-03-12", end_date="2027-03-12"),
+        )
+    
+>       assert response.status_code == 201
+E       assert 501 == 201
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:79: AssertionError
+______________________ test_end_before_start_is_rejected ______________________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9BAAB40>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9C45850>
+
+    def test_end_before_start_is_rejected(client, db):
+        response = client.post(
+            "/api/v1/trips",
+            json=payload(start_date="2027-03-12", end_date="2027-03-11"),
+        )
+    
+>       assert response.status_code == 400
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:92: AssertionError
+________________________ test_blank_title_is_rejected _________________________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9C469F0>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9C3C0E0>
+
+    def test_blank_title_is_rejected(client, db):
+        response = client.post("/api/v1/trips", json=payload(title="   "))
+    
+>       assert response.status_code == 400
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:105: AssertionError
+_____________________ test_blank_destination_is_rejected ______________________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9C45670>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9C470B0>
+
+    def test_blank_destination_is_rejected(client, db):
+        response = client.post("/api/v1/trips", json=payload(destination=""))
+    
+>       assert response.status_code == 400
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:113: AssertionError
+________________________ test_bad_currency_is_rejected ________________________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9C440B0>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9BA9B50>
+
+    def test_bad_currency_is_rejected(client, db):
+        response = client.post("/api/v1/trips", json=payload(currency="руб"))
+    
+>       assert response.status_code == 400
+E       assert 501 == 400
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:121: AssertionError
+__________________ test_create_without_token_is_unauthorized __________________
+
+anon_client = <starlette.testclient.TestClient object at 0x00000259A9C44BF0>
+
+    def test_create_without_token_is_unauthorized(anon_client):
+        response = anon_client.post("/api/v1/trips", json=payload())
+    
+>       assert response.status_code == 401
+E       assert 501 == 401
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:129: AssertionError
+______________ test_create_writes_trip_member_and_days_together _______________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9B82990>
+db = <sqlalchemy.orm.session.Session object at 0x00000259A9C3F380>
+
+    def test_create_writes_trip_member_and_days_together(client, db):
+        before_trips = db.scalar(select(func.count()).select_from(Trip))
+        before_members = db.scalar(select(func.count()).select_from(TripMember))
+        before_days = db.scalar(select(func.count()).select_from(Day))
+    
+        response = client.post("/api/v1/trips", json=payload())
+>       assert response.status_code == 201
+E       assert 501 == 201
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_create_trip.py:139: AssertionError
+______________ test_participant_reads_trip_with_members_and_days ______________
+
+client = <starlette.testclient.TestClient object at 0x00000259A9FEA150>
+seeded = None
+
+    def test_participant_reads_trip_with_members_and_days(client, seeded):
+        response = client.get("/api/v1/trips/trip_kazan")
+    
+>       assert response.status_code == 200
+E       assert 501 == 200
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_get_trip.py:7: AssertionError
+___________________ test_members_are_ordered_and_have_roles ___________________
+
+client = <starlette.testclient.TestClient object at 0x00000259AA057BC0>
+seeded = None
+
+    def test_members_are_ordered_and_have_roles(client, seeded):
+        body = client.get("/api/v1/trips/trip_kazan").json()
+    
+>       members = body["members"]
+                  ^^^^^^^^^^^^^^^
+E       KeyError: 'members'
+
+tests\integration\test_get_trip.py:29: KeyError
+_____________________ test_outsider_gets_404_without_data _____________________
+
+client = <starlette.testclient.TestClient object at 0x00000259AA056150>
+current_user = {'id': 'gleb'}, seeded = None
+
+    def test_outsider_gets_404_without_data(client, current_user, seeded):
+        current_user["id"] = "gleb"
+    
+        response = client.get("/api/v1/trips/trip_kazan")
+    
+>       assert response.status_code == 404
+E       assert 501 == 404
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_get_trip.py:43: AssertionError
+_________________________ test_unknown_trip_gets_404 __________________________
+
+client = <starlette.testclient.TestClient object at 0x00000259AA08F530>
+seeded = None
+
+    def test_unknown_trip_gets_404(client, seeded):
+        response = client.get("/api/v1/trips/unknown")
+    
+>       assert response.status_code == 404
+E       assert 501 == 404
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_get_trip.py:55: AssertionError
+___________________ test_get_without_token_is_unauthorized ____________________
+
+anon_client = <starlette.testclient.TestClient object at 0x00000259AA08FB90>
+seeded = None
+
+    def test_get_without_token_is_unauthorized(anon_client, seeded):
+        response = anon_client.get("/api/v1/trips/trip_kazan")
+    
+>       assert response.status_code == 401
+E       assert 501 == 401
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_get_trip.py:62: AssertionError
+_____________________ test_created_trip_can_be_read_back ______________________
+
+client = <starlette.testclient.TestClient object at 0x00000259AA0F4E60>
+current_user = {'id': 'anya'}
+db = <sqlalchemy.orm.session.Session object at 0x00000259AA115190>
+
+    def test_created_trip_can_be_read_back(client, current_user, db):
+        created = client.post(
+            "/api/v1/trips",
+            json={
+                "title": "Сочи",
+                "destination": "Сочи",
+                "start_date": "2027-05-01",
+                "end_date": "2027-05-03",
+                "currency": "RUB",
+            },
+        )
+>       assert created.status_code == 201
+E       assert 501 == 201
+E        +  where 501 = <Response [501 Not Implemented]>.status_code
+
+tests\integration\test_get_trip.py:77: AssertionError
+__________________ test_non_member_of_created_trip_gets_404 ___________________
+
+client = <starlette.testclient.TestClient object at 0x00000259AA0F6D80>
+current_user = {'id': 'boris'}
+db = <sqlalchemy.orm.session.Session object at 0x00000259AA0F6E70>
+
+    def test_non_member_of_created_trip_gets_404(client, current_user, db):
+        created = client.post(
+            "/api/v1/trips",
+            json={
+                "title": "Сочи",
+                "destination": "Сочи",
+                "start_date": "2027-05-01",
+                "end_date": "2027-05-03",
+                "currency": "RUB",
+            },
+        ).json()
+    
+        current_user["id"] = "boris"
+>       response = client.get(f"/api/v1/trips/{created['id']}")
+                                               ^^^^^^^^^^^^^
+E       KeyError: 'id'
+
+tests\integration\test_get_trip.py:106: KeyError
+___________________________ test_range_is_inclusive ___________________________
+
+    def test_range_is_inclusive():
+>       assert enumerate_days(date(2027, 3, 12), date(2027, 3, 15)) == [
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            date(2027, 3, 12),
+            date(2027, 3, 13),
+            date(2027, 3, 14),
+            date(2027, 3, 15),
+        ]
+
+tests\unit\test_trip_days.py:9: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+start_date = datetime.date(2027, 3, 12), end_date = datetime.date(2027, 3, 15)
+
+    def enumerate_days(start_date: date, end_date: date) -> list[date]:
+        """Дни поездки по диапазону включительно (ФТ-2). Заглушка красного коммита."""
+>       raise NotImplementedError
+E       NotImplementedError
+
+app\domain\trips.py:11: NotImplementedError
+____________________________ test_single_day_range ____________________________
+
+    def test_single_day_range():
+>       assert enumerate_days(date(2027, 3, 12), date(2027, 3, 12)) == [date(2027, 3, 12)]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_trip_days.py:18: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+start_date = datetime.date(2027, 3, 12), end_date = datetime.date(2027, 3, 12)
+
+    def enumerate_days(start_date: date, end_date: date) -> list[date]:
+        """Дни поездки по диапазону включительно (ФТ-2). Заглушка красного коммита."""
+>       raise NotImplementedError
+E       NotImplementedError
+
+app\domain\trips.py:11: NotImplementedError
+_________________________ test_reverse_range_is_empty _________________________
+
+    def test_reverse_range_is_empty():
+>       assert enumerate_days(date(2027, 3, 15), date(2027, 3, 12)) == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_trip_days.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+start_date = datetime.date(2027, 3, 15), end_date = datetime.date(2027, 3, 12)
+
+    def enumerate_days(start_date: date, end_date: date) -> list[date]:
+        """Дни поездки по диапазону включительно (ФТ-2). Заглушка красного коммита."""
+>       raise NotImplementedError
+E       NotImplementedError
+
+app\domain\trips.py:11: NotImplementedError
+__________________ test_count_bounds_and_order[start0-end0] ___________________
+
+start = datetime.date(2027, 3, 12), end = datetime.date(2027, 3, 15)
+
+    @pytest.mark.parametrize(
+        ("start", "end"),
+        [
+            (date(2027, 3, 12), date(2027, 3, 15)),
+            (date(2027, 3, 12), date(2027, 3, 12)),
+            (date(2027, 1, 1), date(2027, 12, 31)),
+        ],
+    )
+    def test_count_bounds_and_order(start, end):
+>       days = enumerate_days(start, end)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_trip_days.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+start_date = datetime.date(2027, 3, 12), end_date = datetime.date(2027, 3, 15)
+
+    def enumerate_days(start_date: date, end_date: date) -> list[date]:
+        """Дни поездки по диапазону включительно (ФТ-2). Заглушка красного коммита."""
+>       raise NotImplementedError
+E       NotImplementedError
+
+app\domain\trips.py:11: NotImplementedError
+__________________ test_count_bounds_and_order[start1-end1] ___________________
+
+start = datetime.date(2027, 3, 12), end = datetime.date(2027, 3, 12)
+
+    @pytest.mark.parametrize(
+        ("start", "end"),
+        [
+            (date(2027, 3, 12), date(2027, 3, 15)),
+            (date(2027, 3, 12), date(2027, 3, 12)),
+            (date(2027, 1, 1), date(2027, 12, 31)),
+        ],
+    )
+    def test_count_bounds_and_order(start, end):
+>       days = enumerate_days(start, end)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_trip_days.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+start_date = datetime.date(2027, 3, 12), end_date = datetime.date(2027, 3, 12)
+
+    def enumerate_days(start_date: date, end_date: date) -> list[date]:
+        """Дни поездки по диапазону включительно (ФТ-2). Заглушка красного коммита."""
+>       raise NotImplementedError
+E       NotImplementedError
+
+app\domain\trips.py:11: NotImplementedError
+__________________ test_count_bounds_and_order[start2-end2] ___________________
+
+start = datetime.date(2027, 1, 1), end = datetime.date(2027, 12, 31)
+
+    @pytest.mark.parametrize(
+        ("start", "end"),
+        [
+            (date(2027, 3, 12), date(2027, 3, 15)),
+            (date(2027, 3, 12), date(2027, 3, 12)),
+            (date(2027, 1, 1), date(2027, 12, 31)),
+        ],
+    )
+    def test_count_bounds_and_order(start, end):
+>       days = enumerate_days(start, end)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\test_trip_days.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+start_date = datetime.date(2027, 1, 1), end_date = datetime.date(2027, 12, 31)
+
+    def enumerate_days(start_date: date, end_date: date) -> list[date]:
+        """Дни поездки по диапазону включительно (ФТ-2). Заглушка красного коммита."""
+>       raise NotImplementedError
+E       NotImplementedError
+
+app\domain\trips.py:11: NotImplementedError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  d:\repos\aidev-focus2334\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_create_trip.py::test_create_trip_returns_owner_and_days
+FAILED tests/integration/test_create_trip.py::test_owner_member_is_the_only_owner
+FAILED tests/integration/test_create_trip.py::test_single_day_trip_creates_one_day
+FAILED tests/integration/test_create_trip.py::test_end_before_start_is_rejected
+FAILED tests/integration/test_create_trip.py::test_blank_title_is_rejected - ...
+FAILED tests/integration/test_create_trip.py::test_blank_destination_is_rejected
+FAILED tests/integration/test_create_trip.py::test_bad_currency_is_rejected
+FAILED tests/integration/test_create_trip.py::test_create_without_token_is_unauthorized
+FAILED tests/integration/test_create_trip.py::test_create_writes_trip_member_and_days_together
+FAILED tests/integration/test_get_trip.py::test_participant_reads_trip_with_members_and_days
+FAILED tests/integration/test_get_trip.py::test_members_are_ordered_and_have_roles
+FAILED tests/integration/test_get_trip.py::test_outsider_gets_404_without_data
+FAILED tests/integration/test_get_trip.py::test_unknown_trip_gets_404 - asser...
+FAILED tests/integration/test_get_trip.py::test_get_without_token_is_unauthorized
+FAILED tests/integration/test_get_trip.py::test_created_trip_can_be_read_back
+FAILED tests/integration/test_get_trip.py::test_non_member_of_created_trip_gets_404
+FAILED tests/unit/test_trip_days.py::test_range_is_inclusive - NotImplemented...
+FAILED tests/unit/test_trip_days.py::test_single_day_range - NotImplementedError
+FAILED tests/unit/test_trip_days.py::test_reverse_range_is_empty - NotImpleme...
+FAILED tests/unit/test_trip_days.py::test_count_bounds_and_order[start0-end0]
+FAILED tests/unit/test_trip_days.py::test_count_bounds_and_order[start1-end1]
+FAILED tests/unit/test_trip_days.py::test_count_bounds_and_order[start2-end2]
+22 failed, 75 passed, 1 warning in 1.19s
