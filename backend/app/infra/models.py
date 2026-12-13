@@ -38,6 +38,7 @@ class Trip(Base):
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="RUB")
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    budget_minor: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -154,3 +155,13 @@ class Activity(Base):
         DateTime(timezone=True), nullable=False, default=utcnow
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class CategoryLimit(Base):
+    __tablename__ = "category_limits"
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id"), primary_key=True)
+    category_code: Mapped[str] = mapped_column(
+        ForeignKey("categories.code"), primary_key=True
+    )
+    limit_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)

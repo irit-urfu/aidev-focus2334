@@ -61,7 +61,7 @@ def _response(expense: CreatedExpense) -> ExpenseResponse:
             ShareResponse(member_id=share.member_id, share_minor=share.share_minor)
             for share in expense.shares
         ],
-        warnings=[],
+        warnings=list(expense.warnings),
     )
 
 

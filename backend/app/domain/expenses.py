@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
+from app.domain import budget as budget_domain
 from app.domain.errors import ForbiddenError, NotFoundError
 from app.domain.money_split import SplitShare, split_equally
 from app.infra import repositories as repo
@@ -45,6 +46,7 @@ class CreatedExpense:
     category_code: str
     day: date
     shares: list[SplitShare]
+    warnings: list[str]
 
 
 def calculate_shares(
@@ -149,6 +151,7 @@ def create_expense(
         category_code=draft.category_code,
         day=draft.day,
         shares=shares,
+        warnings=budget_domain.trip_warnings(session, trip_id),
     )
 
 
@@ -200,6 +203,7 @@ def update_expense(
         category_code=draft.category_code,
         day=draft.day,
         shares=shares,
+        warnings=budget_domain.trip_warnings(session, expense.trip_id),
     )
 
 

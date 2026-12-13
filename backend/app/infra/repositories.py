@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.infra.models import (
     Activity,
     Category,
+    CategoryLimit,
     Day,
     Expense,
     ExpenseShare,
@@ -323,3 +324,70 @@ def list_categories(session: Session) -> list[tuple[str, str]]:
         select(Category.code, Category.title).order_by(Category.code)
     ).all()
     return [(code, title) for code, title in rows]
+
+
+def trip_spent_total(session: Session, trip_id: str) -> int:
+    """Сумма фактических расходов поездки (ФТ-24)."""
+    total = session.scalar(
+        select(func.coalesce(func.sum(Expense.amount_minor), 0)).where(
+            Expense.trip_id == trip_id
+        )
+    )
+    return int(total or 0)
+
+
+def get_spent_by_category(session: Session, trip_id: str) -> dict[str, int]:
+    """Фактические расходы поездки по категориям (ФТ-24)."""
+    rows = session.execute(
+        select(Expense.category_code, func.sum(Expense.amount_minor))
+        .where(Expense.trip_id == trip_id)
+        .group_by(Expense.category_code)
+    ).all()
+    return {code: int(total or 0) for code, total in rows}
+
+
+def get_category_limits(session: Session, trip_id: str) -> list[tuple[str, int]]:
+    """Лимиты категорий поездки (ФТ-18, ФТ-24)."""
+    rows = session.execute(
+        select(CategoryLimit.category_code, CategoryLimit.limit_minor)
+        .where(CategoryLimit.trip_id == trip_id)
+        .order_by(CategoryLimit.category_code)
+    ).all()
+    return [(code, int(limit)) for code, limit in rows]
+
+
+def get_category_titles(session: Session) -> dict[str, str]:
+    """Названия категорий справочника (ФТ-25)."""
+    rows = session.execute(select(Category.code, Category.title)).all()
+    return {code: title for code, title in rows}
+
+
+def sum_day_plan(session: Session, day_id: str) -> int:
+    """План дня — сумма плановых стоимостей активностей дня (ФТ-17, ФТ-24)."""
+    total = session.scalar(
+        select(func.coalesce(func.sum(Activity.planned_cost_minor), 0)).where(
+            Activity.day_id == day_id
+        )
+    )
+    return int(total or 0)
+
+
+def save_budget(
+    session: Session, trip: Trip, limits: list[tuple[str, int]]
+) -> None:
+    """Сохраняет бюджет поездки и лимиты категорий в одной транзакции (ФТ-18)."""
+    try:
+        session.add(trip)
+        session.execute(delete(CategoryLimit).where(CategoryLimit.trip_id == trip.id))
+        session.add_all(
+            [
+                CategoryLimit(
+                    trip_id=trip.id, category_code=code, limit_minor=limit
+                )
+                for code, limit in limits
+            ]
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
