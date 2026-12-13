@@ -64,14 +64,18 @@ def category_exists(session: Session, code: str) -> bool:
 
 
 def get_member_names(session: Session, trip_id: str) -> list[tuple[str, str]]:
-    """Участники поездки в порядке остатка и подсказки: joined_at, затем id."""
+    """Участники поездки в порядке остатка и подсказки: joined_at, затем id.
+
+    Имя берётся из `USER.name`; если строки пользователя нет, подставляется id
+    участника — участник не теряется в балансах (ФТ-26).
+    """
     rows = session.execute(
         select(TripMember.id, User.name)
-        .join(User, User.id == TripMember.user_id)
+        .outerjoin(User, User.id == TripMember.user_id)
         .where(TripMember.trip_id == trip_id)
         .order_by(TripMember.joined_at, TripMember.id)
     ).all()
-    return [(member_id, name) for member_id, name in rows]
+    return [(member_id, name or member_id) for member_id, name in rows]
 
 
 def get_paid_totals(session: Session, trip_id: str) -> dict[str, int]:
