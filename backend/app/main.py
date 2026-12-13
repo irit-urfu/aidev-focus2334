@@ -2,11 +2,13 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.activities import router as activities_router
 from app.api.balances import router as balances_router
 from app.api.deps import UnauthorizedError
 from app.api.expenses import router as expenses_router
 from app.api.invitations import router as invitations_router
 from app.api.trips import router as trips_router
+from app.domain.activities import ActivityValidationError
 from app.domain.errors import (
     ConflictError,
     ForbiddenError,
@@ -22,11 +24,28 @@ app.include_router(expenses_router, prefix="/api/v1")
 app.include_router(balances_router, prefix="/api/v1")
 app.include_router(trips_router, prefix="/api/v1")
 app.include_router(invitations_router, prefix="/api/v1")
+app.include_router(activities_router, prefix="/api/v1")
 
 
 @app.exception_handler(ExpenseValidationError)
 async def handle_expense_validation(
     request: Request, exc: ExpenseValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={
+            "error": {
+                "code": "validation_failed",
+                "message": "Проверьте поля",
+                "fields": [{"field": exc.field, "message": exc.message}],
+            }
+        },
+    )
+
+
+@app.exception_handler(ActivityValidationError)
+async def handle_activity_validation(
+    request: Request, exc: ActivityValidationError
 ) -> JSONResponse:
     return JSONResponse(
         status_code=400,

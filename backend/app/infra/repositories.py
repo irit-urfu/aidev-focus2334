@@ -5,6 +5,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.infra.models import (
+    Activity,
     Category,
     Day,
     Expense,
@@ -254,3 +255,71 @@ def revoke_active_invitations(session: Session, trip_id: str, now) -> int:
     )
     session.commit()
     return int(result.rowcount or 0)
+
+
+def get_day_by_id(session: Session, day_id: str) -> Day | None:
+    return session.get(Day, day_id)
+
+
+def list_activities(session: Session, day_id: str) -> list[Activity]:
+    """Активности дня по возрастанию ручного порядка (ФТ-16, ФТ-17)."""
+    return list(
+        session.scalars(
+            select(Activity)
+            .where(Activity.day_id == day_id)
+            .order_by(Activity.position, Activity.id)
+        ).all()
+    )
+
+
+def get_activity(session: Session, activity_id: str) -> Activity | None:
+    return session.get(Activity, activity_id)
+
+
+def next_activity_position(session: Session, day_id: str) -> int:
+    """Следующая позиция в конце дня (ФТ-15)."""
+    current = session.scalar(
+        select(func.max(Activity.position)).where(Activity.day_id == day_id)
+    )
+    return int(current) + 1 if current is not None else 0
+
+
+def count_activities(session: Session, trip_id: str) -> int:
+    """Число активностей поездки (НФТ-12)."""
+    return int(
+        session.scalar(
+            select(func.count())
+            .select_from(Activity)
+            .join(Day, Day.id == Activity.day_id)
+            .where(Day.trip_id == trip_id)
+        )
+        or 0
+    )
+
+
+def save_activity(session: Session, activity: Activity) -> None:
+    """Сохраняет активность (ФТ-15, ФТ-35)."""
+    try:
+        session.add(activity)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def save_activities(session: Session, activities: list[Activity]) -> None:
+    """Сохраняет изменения порядка активностей в одной транзакции (ФТ-16)."""
+    try:
+        session.add_all(activities)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def list_categories(session: Session) -> list[tuple[str, str]]:
+    """Справочник категорий (ФТ-15)."""
+    rows = session.execute(
+        select(Category.code, Category.title).order_by(Category.code)
+    ).all()
+    return [(code, title) for code, title in rows]

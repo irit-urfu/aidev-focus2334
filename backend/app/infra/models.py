@@ -129,3 +129,28 @@ class Invitation(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class Activity(Base):
+    __tablename__ = "activities"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    day_id: Mapped[str] = mapped_column(ForeignKey("days.id"), nullable=False)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    time_optional: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    place: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    planned_cost_minor: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0
+    )
+    category_code: Mapped[str] = mapped_column(
+        ForeignKey("categories.code"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
