@@ -4,6 +4,42 @@
 ## О курсе
 Проходим жизненный цикл разработки — анализ, дизайн, проектирование, разработка, тестирование, развёртывание, сопровождение — и на каждом этапе учимся отдавать работу ИИ и проверять результат. К концу семестра в этом репозитории — ваши задания по учебному проекту, его спецификация, требования к качеству и правила для ИИ-агента.
 
+## Учебный проект «Поездка вместе» (backend)
+
+**Назначение.** Сервис для совместного планирования поездки и учёта общих расходов: создание поездки и приглашение участников, маршрут по дням, фактические расходы с равным делением, балансы и подсказка «кто кому», бюджет и лимиты категорий. Требования — [`docs/spec.md`](docs/spec.md), контракт API — [`docs/api.md`](docs/api.md), модель данных — [`docs/data-model.md`](docs/data-model.md), архитектура — [`docs/architecture.md`](docs/architecture.md), матрица полноты MVP — [`docs/mvp-completeness.md`](docs/mvp-completeness.md).
+
+**Запуск (Windows).**
+
+```
+cd backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+API — http://127.0.0.1:8000/api/v1, документация — http://127.0.0.1:8000/docs. Рабочая СУБД — PostgreSQL 16 (`DATABASE_URL`), тесты — SQLite in-memory ([`docs/adr/001-stek-backend.md`](docs/adr/001-stek-backend.md)).
+
+**Проверки.**
+
+```
+cd backend
+.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m pytest tests/unit -q
+.venv\Scripts\python -m pytest tests/integration -q
+```
+
+**Тестовые данные.** Фикстуры тестов: пользователи Аня (`anya`, владелец), Борис (`boris`), Вера (`vera`); поездка `trip_kazan` (2027-03-12—2027-03-15); категории `food`, `lodging`, `transport`, `excursions`, `other`; расходы 3 000 ₽ и 1 200 ₽ → балансы Аня +900 ₽, Борис −900 ₽. Авторизация — заглушка `Authorization: Bearer <user_id>` (открытый вопрос OQ-1).
+
+**Маршрут показа.** 1) `POST /trips` — создать поездку; 2) `GET /trips/{id}` — состав и дни; 3) `POST /trips/{id}/invitations` → `POST /invitations/{token}/accept` — пригласить участника; 4) `POST /trips/{id}/days/{date}/activities`, `GET /trips/{id}/days/{date}` — маршрут и план дня; 5) `POST /trips/{id}/expenses` — расход с равным делением; 6) `GET /trips/{id}/balances`, `GET /trips/{id}/settlement` — балансы и «кто кому»; 7) `PUT /trips/{id}/budget`, `GET /trips/{id}/summary` — бюджет, лимиты и сводка.
+
+**Известные ограничения.**
+
+- Авторизация — заглушка Bearer без JWT (OQ-1); фронтенд не реализован, сервис — backend по контракту [`docs/api.md`](docs/api.md).
+- Даты и валюта после первой активности/расхода не меняются (БП-7); удаление поездки, передача владения и удаление связанного участника — Won’t.
+- Конкурентный сценарий last write wins (ФТ-34) проверяется последовательно; настоящий конкурентный прогон — на PostgreSQL (ADR-001).
+- НФТ-1—3 (нагрузка) и НФТ-4/5/7 (UI) не проверены: нет зафиксированного окружения и фронтенда; НФТ-13 (uptime) — Should.
+- Лимиты НФТ-12: участники (8) и активности (100) проверяются; лимит расходов (500) не реализован.
+
 ## Начало работы
 1. Репозиторий получен на https://ai-info.ru/?c=aidev (личный, приватный).
 2. `git clone <ваш репозиторий>` и `cd` в него.
