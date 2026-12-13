@@ -1,7 +1,7 @@
 from collections.abc import Iterable, Sequence
 from datetime import date
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.infra.models import (
@@ -9,6 +9,7 @@ from app.infra.models import (
     Day,
     Expense,
     ExpenseShare,
+    Invitation,
     Trip,
     TripMember,
     User,
@@ -203,3 +204,53 @@ def delete_member(session: Session, member: TripMember) -> None:
     except Exception:
         session.rollback()
         raise
+
+
+def count_members(session: Session, trip_id: str) -> int:
+    """Число участников поездки (ФТ-6, НФТ-12)."""
+    return int(
+        session.scalar(
+            select(func.count())
+            .select_from(TripMember)
+            .where(TripMember.trip_id == trip_id)
+        )
+        or 0
+    )
+
+
+def add_member(session: Session, member: TripMember) -> None:
+    """Добавляет участника в поездку (ФТ-5, ФТ-7)."""
+    try:
+        session.add(member)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def save_invitation(session: Session, invitation: Invitation) -> None:
+    """Сохраняет приглашение (ФТ-3)."""
+    try:
+        session.add(invitation)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def get_invitation_by_hash(session: Session, token_hash: str) -> Invitation | None:
+    """Ищет приглашение по хешу токена (ФТ-5—ФТ-8)."""
+    return session.scalar(
+        select(Invitation).where(Invitation.token_hash == token_hash)
+    )
+
+
+def revoke_active_invitations(session: Session, trip_id: str, now) -> int:
+    """Отзывает активные приглашения поездки; возвращает число отозванных (ФТ-3, ФТ-4)."""
+    result = session.execute(
+        update(Invitation)
+        .where(Invitation.trip_id == trip_id, Invitation.status == "active")
+        .values(status="revoked", revoked_at=now)
+    )
+    session.commit()
+    return int(result.rowcount or 0)
