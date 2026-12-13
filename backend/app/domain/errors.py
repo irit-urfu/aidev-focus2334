@@ -4,3 +4,7 @@ class NotFoundError(Exception):
 
 class ForbiddenError(Exception):
     """Действие запрещено ролью или авторством (ФТ-9)."""
+
+
+class ConflictError(Exception):
+    """Нарушение состояния: например, участник связан с расходом (ФТ-30)."""

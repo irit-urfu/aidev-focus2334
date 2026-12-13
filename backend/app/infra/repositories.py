@@ -166,3 +166,40 @@ def get_trip_days(session: Session, trip_id: str) -> list[date]:
         select(Day.date).where(Day.trip_id == trip_id).order_by(Day.date)
     ).all()
     return list(days)
+
+
+def save_trip(session: Session, trip: Trip) -> None:
+    """Сохраняет изменения поездки (ФТ-9, ФТ-34)."""
+    try:
+        session.add(trip)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
+def member_in_expenses(session: Session, member_id: str) -> bool:
+    """True, если участник указан плательщиком или в делении любого расхода (ФТ-30)."""
+    as_payer = session.scalar(
+        select(func.count())
+        .select_from(Expense)
+        .where(Expense.payer_id == member_id)
+    )
+    if as_payer:
+        return True
+    as_share = session.scalar(
+        select(func.count())
+        .select_from(ExpenseShare)
+        .where(ExpenseShare.member_id == member_id)
+    )
+    return bool(as_share)
+
+
+def delete_member(session: Session, member: TripMember) -> None:
+    """Удаляет участника из поездки (ФТ-30)."""
+    try:
+        session.delete(member)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise

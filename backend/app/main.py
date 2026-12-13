@@ -6,7 +6,7 @@ from app.api.balances import router as balances_router
 from app.api.deps import UnauthorizedError
 from app.api.expenses import router as expenses_router
 from app.api.trips import router as trips_router
-from app.domain.errors import ForbiddenError, NotFoundError
+from app.domain.errors import ConflictError, ForbiddenError, NotFoundError
 from app.domain.expenses import ExpenseNotFoundError, ExpenseValidationError
 from app.domain.trips import TripValidationError
 
@@ -71,6 +71,19 @@ async def handle_forbidden(request: Request, exc: ForbiddenError) -> JSONRespons
     return JSONResponse(
         status_code=403,
         content={"error": {"code": "forbidden", "message": "Действие запрещено"}},
+    )
+
+
+@app.exception_handler(ConflictError)
+async def handle_conflict(request: Request, exc: ConflictError) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": {
+                "code": "conflict",
+                "message": "Участник участвует в расходах",
+            }
+        },
     )
 
 
