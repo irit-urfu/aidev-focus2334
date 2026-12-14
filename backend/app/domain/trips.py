@@ -6,9 +6,9 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from app.domain.errors import NotFoundError
+from app.domain.errors import ConflictError, ForbiddenError, NotFoundError
 from app.infra import repositories as repo
-from app.infra.models import Day, Trip, TripMember
+from app.infra.models import Day, Trip, TripMember, utcnow
 
 
 class TripError(Exception):
@@ -42,6 +42,11 @@ class TripMemberView:
     member_id: str
     name: str
     role: str
+
+
+@dataclass(frozen=True)
+class TripUpdateDraft:
+    title: str
 
 
 @dataclass(frozen=True)
@@ -167,3 +172,51 @@ def load_trip_for_user(session: Session, current_user_id: str, trip_id: str) -> 
         members=members,
         days=days,
     )
+
+
+def update_trip(
+    session: Session,
+    current_user_id: str,
+    trip_id: str,
+    draft: TripUpdateDraft,
+) -> TripView:
+    """Владелец меняет название поездки; участнику запрещено (ФТ-9, ФТ-34)."""
+    trip = repo.get_trip(session, trip_id)
+    if trip is None:
+        raise TripNotFoundError()
+
+    member = repo.get_member_for_user(session, trip_id, current_user_id)
+    if member is None:
+        raise TripNotFoundError()
+
+    if member.role != "owner":
+        raise ForbiddenError()
+
+    if not draft.title.strip():
+        raise TripValidationError("title", "Укажите название")
+
+    trip.title = draft.title.strip()
+    trip.updated_at = utcnow()
+    trip.version = (trip.version or 0) + 1
+    repo.save_trip(session, trip)
+
+    return load_trip_for_user(session, current_user_id, trip_id)
+
+
+def leave_trip(session: Session, current_user_id: str, trip_id: str) -> None:
+    """Участник выходит из поездки; владельцу и участнику в расходах нельзя (ФТ-29, ФТ-30)."""
+    trip = repo.get_trip(session, trip_id)
+    if trip is None:
+        raise TripNotFoundError()
+
+    member = repo.get_member_for_user(session, trip_id, current_user_id)
+    if member is None:
+        raise TripNotFoundError()
+
+    if member.role == "owner":
+        raise ForbiddenError()
+
+    if repo.member_in_expenses(session, member.id):
+        raise ConflictError()
+
+    repo.delete_member(session, member)

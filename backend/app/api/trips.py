@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -10,9 +10,12 @@ from app.api.deps import get_current_user_id, get_session
 from app.domain.trips import (
     CreatedTrip,
     TripDraft,
+    TripUpdateDraft,
     TripView,
     create_trip,
+    leave_trip,
     load_trip_for_user,
+    update_trip,
 )
 
 
@@ -50,6 +53,10 @@ class TripDetailResponse(TripResponse):
     days: list[date]
 
 
+class TripUpdateRequest(BaseModel):
+    title: str
+
+
 def _draft(payload: TripCreateRequest) -> TripDraft:
     return TripDraft(
         title=payload.title,
@@ -57,6 +64,20 @@ def _draft(payload: TripCreateRequest) -> TripDraft:
         start_date=payload.start_date,
         end_date=payload.end_date,
         currency=payload.currency,
+    )
+
+
+def _view_response(view: TripView) -> TripResponse:
+    return TripResponse(
+        id=view.id,
+        title=view.title,
+        destination=view.destination,
+        start_date=view.start_date,
+        end_date=view.end_date,
+        currency=view.currency,
+        owner_member_id=view.owner_member_id,
+        members_count=view.members_count,
+        days_count=view.days_count,
     )
 
 
@@ -82,6 +103,29 @@ def create_trip_endpoint(
 ) -> TripResponse:
     created = create_trip(session, current_user_id, _draft(payload))
     return _created_response(created)
+
+
+@router.patch("/trips/{trip_id}", response_model=TripResponse)
+def update_trip_endpoint(
+    trip_id: str,
+    payload: TripUpdateRequest,
+    session: Session = Depends(get_session),
+    current_user_id: str = Depends(get_current_user_id),
+) -> TripResponse:
+    view = update_trip(
+        session, current_user_id, trip_id, TripUpdateDraft(title=payload.title)
+    )
+    return _view_response(view)
+
+
+@router.delete("/trips/{trip_id}/members/me", status_code=204)
+def leave_trip_endpoint(
+    trip_id: str,
+    session: Session = Depends(get_session),
+    current_user_id: str = Depends(get_current_user_id),
+) -> Response:
+    leave_trip(session, current_user_id, trip_id)
+    return Response(status_code=204)
 
 
 @router.get("/trips/{trip_id}", response_model=TripDetailResponse)

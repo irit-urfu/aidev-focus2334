@@ -278,3 +278,36 @@ cd backend && .venv\Scripts\python -m pytest -q
   `TestClient` + SQLite in-memory: ФТ-1, ФТ-2 и отказ постороннему (ФТ-32).
 - Запуск: `pytest tests/unit -q`, `pytest tests/integration -q`, полностью — `pytest -q`.
 - Приёмочный результат сохраняется в `lab/lab9/`.
+
+## 16. Проверки срезов ДЗ 10: С-5—С-8
+
+Тестовые случаи и ожидаемые значения — в заданиях [`T-006`](../tasks/T-006.md)…[`T-009`](../tasks/T-009.md);
+здесь уровни, файлы и обязательные случаи.
+
+### 16.1. Уровни и файлы
+
+| Срез | unit | integration |
+|---|---|---|
+| С-5 права и выход | — | [`test_edit_trip.py`](../backend/tests/integration/test_edit_trip.py), [`test_leave_trip.py`](../backend/tests/integration/test_leave_trip.py) |
+| С-6 приглашения | [`test_invitation_token.py`](../backend/tests/unit/test_invitation_token.py) | [`test_invitations.py`](../backend/tests/integration/test_invitations.py), [`test_accept_invitation.py`](../backend/tests/integration/test_accept_invitation.py) |
+| С-7 активности | [`test_day_plan.py`](../backend/tests/unit/test_day_plan.py) | [`test_activities.py`](../backend/tests/integration/test_activities.py), [`test_edit_activity.py`](../backend/tests/integration/test_edit_activity.py) |
+| С-8 бюджет и сводка | [`test_budget_validation.py`](../backend/tests/unit/test_budget_validation.py), [`test_summary.py`](../backend/tests/unit/test_summary.py) | [`test_budget_api.py`](../backend/tests/integration/test_budget_api.py), [`test_summary_api.py`](../backend/tests/integration/test_summary_api.py) |
+
+### 16.2. Обязательные случаи
+
+- **С-5:** владелец меняет `title` (200); участник — 403; посторонний — 404; владелец не выходит
+  (403); участник без расходов выходит (204); участник в расходах — 409; ФТ-34 на подменённых часах.
+- **С-6:** одна активная ссылка; повторный `POST` перегенерирует; отзыв (204) и конфликт без
+  активной ссылки (409); accept идемпотентен; истёкшая/отозванная ссылка — 404; лимит 8 → 422;
+  rate limit → 429; токен ≥ 128 бит, TTL 7 дней.
+- **С-7:** сохранение полей активности; ручной порядок; план дня 1 900 ₽; чужую активность изменить
+  нельзя (403); день активности не меняется; ФТ-34 на подменённых часах; 100 активностей → 422.
+- **С-8:** `0` и `1` принимаются, `−1` и `1.5` отклоняются; `B − F = 25 800 ₽`; `L_c − F_c`; план
+  дня; предупреждение при превышении без блокировки; посторонний — 404.
+
+### 16.3. Доказательства
+
+- Красные прогоны: [`red-c05-test-output.txt`](../lab/lab10/red-c05-test-output.txt) …
+  [`red-c08-test-output.txt`](../lab/lab10/red-c08-test-output.txt).
+- Зелёные прогоны: [`green-c05-test-output.txt`](../lab/lab10/green-c05-test-output.txt) …
+  [`green-c08-test-output.txt`](../lab/lab10/green-c08-test-output.txt); итог — `173 passed`.
