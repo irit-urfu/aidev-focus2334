@@ -126,7 +126,7 @@ async def handle_limit_exceeded(
 ) -> JSONResponse:
     return JSONResponse(
         status_code=422,
-        content={"error": {"code": "limit_exceeded", "message": "Лимит участников"}},
+        content={"error": {"code": "limit_exceeded", "message": exc.message}},
     )
 
 

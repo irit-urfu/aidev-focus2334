@@ -6,10 +6,12 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.domain import budget as budget_domain
-from app.domain.errors import ForbiddenError, NotFoundError
+from app.domain.errors import ForbiddenError, LimitExceededError, NotFoundError
 from app.domain.money_split import SplitShare, split_equally
 from app.infra import repositories as repo
 from app.infra.models import Day, Expense, ExpenseShare, Trip, TripMember, utcnow
+
+MAX_EXPENSES = 500  # НФТ-12
 
 
 class ExpenseError(Exception):
@@ -131,6 +133,8 @@ def create_expense(
         raise ExpenseNotFoundError()
 
     day, shares = _validate_draft(session, trip, draft)
+    if repo.count_expenses(session, trip_id) >= MAX_EXPENSES:
+        raise LimitExceededError("В поездке не может быть больше 500 расходов")
 
     expense_id = str(uuid4())
     expense = Expense(

@@ -101,6 +101,18 @@ def get_expense(session: Session, expense_id: str) -> Expense | None:
     return session.get(Expense, expense_id)
 
 
+def count_expenses(session: Session, trip_id: str) -> int:
+    """Число расходов поездки (НФТ-12)."""
+    return int(
+        session.scalar(
+            select(func.count())
+            .select_from(Expense)
+            .where(Expense.trip_id == trip_id)
+        )
+        or 0
+    )
+
+
 def save_expense(
     session: Session, expense: Expense, shares: Iterable[ExpenseShare]
 ) -> None:
