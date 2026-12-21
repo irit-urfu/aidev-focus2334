@@ -1,0 +1,212 @@
+FFFFFFFFFFFFF                                                            [100%]
+================================== FAILURES ===================================
+___________________________ test_owner_edits_title ____________________________
+
+client = <starlette.testclient.TestClient object at 0x00000259360EE840>
+db = <sqlalchemy.orm.session.Session object at 0x000002593610E690>
+seeded = None
+
+    def test_owner_edits_title(client, db, seeded):
+        response = client.patch(EDIT_URL, json=payload())
+    
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"Method Not Allowed"}
+E       assert 405 == 200
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+tests\integration\test_edit_trip.py:24: AssertionError
+___________________________ test_member_cannot_edit ___________________________
+
+client = <starlette.testclient.TestClient object at 0x000002593610DAF0>
+db = <sqlalchemy.orm.session.Session object at 0x00000259361633B0>
+seeded = None, current_user = {'id': 'boris'}
+
+    def test_member_cannot_edit(client, db, seeded, current_user):
+        current_user["id"] = "boris"
+    
+        response = client.patch(EDIT_URL, json=payload(title="Другое"))
+    
+>       assert response.status_code == 403
+E       assert 405 == 403
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+tests\integration\test_edit_trip.py:41: AssertionError
+_____________________ test_outsider_gets_404_without_data _____________________
+
+client = <starlette.testclient.TestClient object at 0x000002593610DE20>
+db = <sqlalchemy.orm.session.Session object at 0x0000025936229370>
+seeded = None, current_user = {'id': 'gleb'}
+
+    def test_outsider_gets_404_without_data(client, db, seeded, current_user):
+        current_user["id"] = "gleb"
+    
+        response = client.patch(EDIT_URL, json=payload(title="Другое"))
+    
+>       assert response.status_code == 404
+E       assert 405 == 404
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+tests\integration\test_edit_trip.py:52: AssertionError
+____________________________ test_unknown_trip_404 ____________________________
+
+client = <starlette.testclient.TestClient object at 0x0000025936163380>
+seeded = None
+
+    def test_unknown_trip_404(client, seeded):
+        response = client.patch("/api/v1/trips/unknown", json=payload())
+    
+>       assert response.status_code == 404
+E       assert 405 == 404
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+tests\integration\test_edit_trip.py:63: AssertionError
+__________________________ test_blank_title_rejected __________________________
+
+client = <starlette.testclient.TestClient object at 0x000002593622A9C0>
+db = <sqlalchemy.orm.session.Session object at 0x000002593624F0B0>
+seeded = None
+
+    def test_blank_title_rejected(client, db, seeded):
+        response = client.patch(EDIT_URL, json=payload(title="   "))
+    
+>       assert response.status_code == 400
+E       assert 405 == 400
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+tests\integration\test_edit_trip.py:70: AssertionError
+_____________________ test_last_write_wins_bumps_version ______________________
+
+client = <starlette.testclient.TestClient object at 0x0000025936163950>
+db = <sqlalchemy.orm.session.Session object at 0x000002593610DAF0>
+seeded = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002593610E630>
+
+    def test_last_write_wins_bumps_version(client, db, seeded, monkeypatch):
+        fixed = datetime(2027, 3, 20, 10, 0, tzinfo=timezone.utc)
+>       monkeypatch.setattr(trips_domain, "utcnow", lambda: fixed)
+E       AttributeError: <module 'app.domain.trips' from 'd:\\repos\\aidev-focus2334\\backend\\app\\domain\\trips.py'> has no attribute 'utcnow'
+
+tests\integration\test_edit_trip.py:81: AttributeError
+________________________ test_patch_without_token_401 _________________________
+
+anon_client = <starlette.testclient.TestClient object at 0x00000259361A7800>
+seeded = None
+
+    def test_patch_without_token_401(anon_client, seeded):
+        response = anon_client.patch(EDIT_URL, json=payload())
+    
+>       assert response.status_code == 401
+E       assert 405 == 401
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+tests\integration\test_edit_trip.py:98: AssertionError
+___________________________ test_owner_cannot_leave ___________________________
+
+client = <starlette.testclient.TestClient object at 0x000002593610D850>
+db = <sqlalchemy.orm.session.Session object at 0x0000025936274AA0>
+seeded = None
+
+    def test_owner_cannot_leave(client, db, seeded):
+        response = client.delete(LEAVE_URL)
+    
+>       assert response.status_code == 403
+E       assert 404 == 403
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests\integration\test_leave_trip.py:9: AssertionError
+_____________________ test_member_without_expenses_leaves _____________________
+
+client = <starlette.testclient.TestClient object at 0x000002593624F050>
+db = <sqlalchemy.orm.session.Session object at 0x0000025936277680>
+seeded = None, current_user = {'id': 'vera'}
+
+    def test_member_without_expenses_leaves(client, db, seeded, current_user):
+        current_user["id"] = "vera"
+    
+        response = client.delete(LEAVE_URL)
+    
+>       assert response.status_code == 204
+E       assert 404 == 204
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests\integration\test_leave_trip.py:19: AssertionError
+____________________ test_member_in_expenses_cannot_leave _____________________
+
+client = <starlette.testclient.TestClient object at 0x0000025936277BF0>
+db = <sqlalchemy.orm.session.Session object at 0x0000025936288170>
+seeded_expenses = None, current_user = {'id': 'boris'}
+
+    def test_member_in_expenses_cannot_leave(client, db, seeded_expenses, current_user):
+        current_user["id"] = "boris"
+    
+        response = client.delete(LEAVE_URL)
+    
+>       assert response.status_code == 409
+E       assert 404 == 409
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests\integration\test_leave_trip.py:29: AssertionError
+_____________________ test_outsider_gets_404_without_data _____________________
+
+client = <starlette.testclient.TestClient object at 0x0000025936289D30>
+seeded = None, current_user = {'id': 'gleb'}
+
+    def test_outsider_gets_404_without_data(client, seeded, current_user):
+        current_user["id"] = "gleb"
+    
+        response = client.delete(LEAVE_URL)
+    
+        assert response.status_code == 404
+>       assert response.json()["error"]["code"] == "not_found"
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'error'
+
+tests\integration\test_leave_trip.py:40: KeyError
+____________________________ test_unknown_trip_404 ____________________________
+
+client = <starlette.testclient.TestClient object at 0x0000025936289B20>
+seeded = None
+
+    def test_unknown_trip_404(client, seeded):
+        response = client.delete("/api/v1/trips/unknown/members/me")
+    
+        assert response.status_code == 404
+>       assert response.json()["error"]["code"] == "not_found"
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'error'
+
+tests\integration\test_leave_trip.py:47: KeyError
+________________________ test_leave_without_token_401 _________________________
+
+anon_client = <starlette.testclient.TestClient object at 0x0000025936289910>
+seeded = None
+
+    def test_leave_without_token_401(anon_client, seeded):
+        response = anon_client.delete(LEAVE_URL)
+    
+>       assert response.status_code == 401
+E       assert 404 == 401
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests\integration\test_leave_trip.py:53: AssertionError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  d:\repos\aidev-focus2334\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_edit_trip.py::test_owner_edits_title - Assertio...
+FAILED tests/integration/test_edit_trip.py::test_member_cannot_edit - assert ...
+FAILED tests/integration/test_edit_trip.py::test_outsider_gets_404_without_data
+FAILED tests/integration/test_edit_trip.py::test_unknown_trip_404 - assert 40...
+FAILED tests/integration/test_edit_trip.py::test_blank_title_rejected - asser...
+FAILED tests/integration/test_edit_trip.py::test_last_write_wins_bumps_version
+FAILED tests/integration/test_edit_trip.py::test_patch_without_token_401 - as...
+FAILED tests/integration/test_leave_trip.py::test_owner_cannot_leave - assert...
+FAILED tests/integration/test_leave_trip.py::test_member_without_expenses_leaves
+FAILED tests/integration/test_leave_trip.py::test_member_in_expenses_cannot_leave
+FAILED tests/integration/test_leave_trip.py::test_outsider_gets_404_without_data
+FAILED tests/integration/test_leave_trip.py::test_unknown_trip_404 - KeyError...
+FAILED tests/integration/test_leave_trip.py::test_leave_without_token_401 - a...
+13 failed, 1 warning in 0.36s
