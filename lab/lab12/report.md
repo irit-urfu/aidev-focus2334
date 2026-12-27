@@ -7,6 +7,8 @@
 **Рабочая папка методики (закрытый режим):**
 `projects/poezdka/tasks/T-010/` в клоне методики.
 **Правила проекта:** [`AGENTS.md`](../../AGENTS.md), дорожная карта — [`docs/tasks.md`](../../docs/tasks.md).
+**Pull request (проект):** https://github.com/irit-urfu/aidev-focus2334/pull/36
+**Pull request (методика, обратная связь):** https://github.com/Den-box/agent-development-method/pull/31
 
 ## 1. Выбранное изменение и требования
  
@@ -79,6 +81,30 @@
 
 **Согласование:** `docs/api.md`, `docs/testing.md`, `docs/architecture.md` — защищённые файлы
 ([`AGENTS.md`](../../AGENTS.md) §2). Правки внесены с разрешения человека и записаны здесь.
+
+### Что проверено в документах до кода
+
+До написания тестов и кода прочитаны и сверены:
+
+- [`docs/tasks.md`](../../docs/tasks.md) — дорожная карта: подтверждено, что это изменение
+  существующего продукта (вопрос 1 масштаба — «нет»), новый срез не добавляется.
+- [`docs/spec.md`](../../docs/spec.md) §4.2—4.3 — ФТ-19 и НФТ-12: лимит 500 расходов → 422 уже
+  объявлен, новых требований нет.
+- [`docs/spec-blocks.md`](../../docs/spec-blocks.md) §2 (Б-5, Б-7), §4 — место НФТ-12 в блоке Б-7 и
+  границы блока расходов.
+- [`docs/api.md`](../../docs/api.md) §0 и §2.2 — код `422 limit_exceeded` и условия; текст
+  сообщения для лимита расходов контрактом не задан (взято «Лимит расходов»).
+- [`docs/data-model.md`](../../docs/data-model.md) §5 — сущность `EXPENSE`; новых полей и таблиц не
+  требуется, нужен счётчик строк.
+- [`docs/testing.md`](../../docs/testing.md) §7 и §16.2 — обязательные проверки НФТ-12 на границах
+  500/501 и сквозное ФТ-32.
+- [`docs/architecture.md`](../../docs/architecture.md) §5, §11, §13 — слои домена и запись расхода;
+  НФТ-12 — «проверка в домене до записи».
+- [`docs/design.md`](../../docs/design.md) — не затрагивается: изменение backend-only.
+- Код до изменения: [`backend/app/domain/expenses.py`](../../backend/app/domain/expenses.py),
+  [`backend/app/infra/repositories.py`](../../backend/app/infra/repositories.py),
+  [`backend/app/domain/activities.py`](../../backend/app/domain/activities.py) (образец лимита 100),
+  [`backend/app/main.py`](../../backend/app/main.py) — стиль и точка встраивания проверки.
 
 ## 4. Приёмочные проверки и красный коммит
 
