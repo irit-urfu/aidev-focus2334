@@ -311,3 +311,31 @@ cd backend && .venv\Scripts\python -m pytest -q
   [`red-c08-test-output.txt`](../lab/lab10/red-c08-test-output.txt).
 - Зелёные прогоны: [`green-c05-test-output.txt`](../lab/lab10/green-c05-test-output.txt) …
   [`green-c08-test-output.txt`](../lab/lab10/green-c08-test-output.txt); итог — `173 passed`.
+
+## 17. Проверки изменения ДЗ 12: лимит 500 расходов (НФТ-12)
+
+Изменение завершает сквозную НФТ-12 для расходов (лимиты 8 участников и 100 активностей уже
+реализованы). Требование — [`spec-blocks.md`](spec-blocks.md) §4 (НФТ-12), контракт —
+[`api.md`](api.md) §2.2, маршрут — `pipelines/change.md` методики 0.6.0.
+
+### 17.1. Тестовые данные
+
+Поездка `trip_kazan` и участники — §9. Предусловие — 500 (или 499) строк `EXPENSE` поездки,
+созданных фикстурой напрямую в БД; `EXPENSE_SHARE` для них не создаются — проверяется счётчик
+расходов, а не балансы. Суммы — целые минорные единицы.
+
+### 17.2. Проверки
+
+| ID | НФТ | Уровень | Исходные данные | Действие | Ожидаемый результат |
+|---|---|---|---|---|---|
+| TC-EXP-LIMIT-01 | НФТ-12 | integration, граничный | 499 расходов в поездке | `POST /trips/trip_kazan/expenses` от Ани | 201; расход сохранён, всего 500 |
+| TC-EXP-LIMIT-02 | НФТ-12 | integration | 500 расходов в поездке | `POST /trips/trip_kazan/expenses` от Ани | 422 `limit_exceeded`; сообщение «Лимит расходов»; число расходов не изменилось |
+| TC-EXP-LIMIT-03 | НФТ-12 | integration, побочный эффект | 500 расходов в поездке | `POST` | ни одной строки `EXPENSE_SHARE` не добавлено |
+| TC-EXP-LIMIT-04 | ФТ-32 | integration, сквозной | 500 расходов; текущий пользователь Глеб | `POST` | 404 `not_found` без данных (проверка участия предшествует лимиту) |
+
+### 17.3. Уровни и команды
+
+- **integration** — `backend/tests/integration/test_expense_limit.py`, `TestClient` + SQLite
+  in-memory: НФТ-12 (500/501) и сквозное ФТ-32.
+- Запуск: `pytest tests/integration -q`, полностью — `pytest -q`.
+- Доказательства: красный и зелёный прогоны — `lab/lab12/`.
