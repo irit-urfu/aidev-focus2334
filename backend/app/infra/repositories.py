@@ -302,6 +302,18 @@ def count_activities(session: Session, trip_id: str) -> int:
     )
 
 
+def count_expenses(session: Session, trip_id: str) -> int:
+    """Число расходов поездки (НФТ-12)."""
+    return int(
+        session.scalar(
+            select(func.count())
+            .select_from(Expense)
+            .where(Expense.trip_id == trip_id)
+        )
+        or 0
+    )
+
+
 def save_activity(session: Session, activity: Activity) -> None:
     """Сохраняет активность (ФТ-15, ФТ-35)."""
     try:

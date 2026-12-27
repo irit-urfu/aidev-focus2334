@@ -13,6 +13,10 @@ class ConflictError(Exception):
 class LimitExceededError(Exception):
     """Превышен лимит сущностей поездки (НФТ-12, ФТ-6)."""
 
+    def __init__(self, message: str = "Лимит участников") -> None:
+        super().__init__(message)
+        self.message = message
+
 
 class RateLimitedError(Exception):
     """Превышен лимит попыток принятия приглашения (НФТ-11)."""
